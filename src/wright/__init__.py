@@ -17,9 +17,12 @@ from wright.allergens import (
     DEFAULT_DAIRY_KEYS,
     DEFAULT_GLUTEN_KEYS,
     DEFAULT_NON_VEGAN_KEYS,
+    AllergenTrace,
     detect_allergens,
     detect_allergens_from_names,
     detect_dietary_properties,
+    expand_ingredient_chains,
+    trace_allergens,
 )
 from wright.costing import (
     calculate_ingredient_cost,
@@ -228,12 +231,15 @@ __all__ = [
     # Nutrition & Macros
     "calculate_recipe_macros",
     # Allergens
+    "AllergenTrace",
     "DEFAULT_DAIRY_KEYS",
     "DEFAULT_GLUTEN_KEYS",
     "DEFAULT_NON_VEGAN_KEYS",
     "detect_allergens",
     "detect_allergens_from_names",
     "detect_dietary_properties",
+    "expand_ingredient_chains",
+    "trace_allergens",
     # Session
     "ProductionItem",
     "ProductionRun",

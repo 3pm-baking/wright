@@ -31,6 +31,61 @@ Allergens are returned as sorted display names. Only the ones actually present
 in the recipe appear. If an ingredient isn't in the map, it doesn't trigger
 anything — wc_right won't guess.
 
+## Tracing allergens through sub-ingredients
+
+Recipes are bill-of-materials, and purchased ingredients are bill-of-materials
+too: "Candied Lemon Peel" is itself made of glucose-fructose syrup, which is
+corn-derived in most packaged goods. `detect_allergens` answers *what* badges
+to print; `trace_allergens` answers *where* each allergen comes from, so a
+question like "does this contain corn?" can be answered with a path instead
+of a guess:
+
+```python
+from wright import trace_allergens
+
+sub_ingredients = {
+    "Candied Lemon Peel": ["Glucose-Fructose Syrup"],
+    "Baking Powder": ["Sodium Bicarbonate", "Cream of Tartar", "Cornstarch"],
+}
+allergy_map = {"corn": "Corn", "milk": "Milk"}
+
+traces = trace_allergens(
+    ["Candied Lemon Peel", "Butter"],
+    allergy_map,
+    sub_ingredients,
+)
+
+for trace in traces:
+    print(trace.allergen, "via", " -> ".join(trace.chain))
+# Corn via Candied Lemon Peel -> Glucose-Fructose Syrup
+# Milk via Butter
+```
+
+Each result is an `AllergenTrace(allergen, ingredient, chain)`: the allergen
+name, the top-level recipe ingredient that carries it, and the full name
+chain from that ingredient down to the node that matched. Matching uses the
+same keyword rules and skip rules as `detect_allergens`, and the optional
+`ingredient_properties_for_name` callback (gluten-free, vegan, ...) applies
+to the whole expansion chain of its ingredient.
+
+The traversal itself is exposed too, for searches that are about ingredient
+identity rather than allergens:
+
+```python
+from wright import expand_ingredient_chains
+
+expand_ingredient_chains(["Baking Powder"], sub_ingredients)
+# [("Baking Powder", "Sodium Bicarbonate"),
+#  ("Baking Powder", "Cream of Tartar"),
+#  ("Baking Powder", "Cornstarch")]
+```
+
+Together these turn an ingredient tree into searchable data: filter recipes
+by any node in the tree, list what a recipe is actually made of, and answer
+sensitivity questions with evidence instead of recall. Everything is pure
+functions - you supply the sub-ingredient map and the allergy map, so the
+same data that drives labels can drive the search.
+
 ## Dietary badges
 
 Keyword-based detection for vegan, dairy-free, and gluten-free labeling:

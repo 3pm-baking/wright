@@ -6,9 +6,12 @@ import pytest
 
 from wright.allergens import (
     BADGE_DISPLAY,
+    AllergenTrace,
     detect_allergens,
     detect_allergens_from_names,
     detect_dietary_properties,
+    expand_ingredient_chains,
+    trace_allergens,
 )
 from wright.models import Ingredient, Recipe, RecipeComponent
 
@@ -200,3 +203,80 @@ class TestBadgeDisplay:
     def test_known_badges(self):
         assert BADGE_DISPLAY["vegan"] == "VEGAN"
         assert BADGE_DISPLAY["gluten-free"] == "GLUTEN-FREE"
+
+
+# ── Sub-ingredient traversal and tracing ────────────────────────────────────
+
+
+class TestExpandIngredientChains:
+    def test_no_sub_ingredients(self):
+        chains = expand_ingredient_chains(["Sugar"], {})
+        assert chains == [("Sugar",)]
+
+    def test_one_level(self):
+        subs = {"Corn Starch": ["Corn Starch"]}
+        chains = expand_ingredient_chains(["Corn Starch"], subs)
+        assert chains == [("Corn Starch", "Corn Starch")]
+
+    def test_case_insensitive_lookup(self):
+        subs = {"baking powder": ["Cornstarch"]}
+        chains = expand_ingredient_chains(["Baking Powder"], subs)
+        assert chains == [("Baking Powder", "Cornstarch")]
+
+    def test_recursive(self):
+        subs = {
+            "Candied Lemon Peel": ["Glucose-Fructose Syrup"],
+            "Glucose-Fructose Syrup": ["Glucose", "Fructose"],
+        }
+        chains = expand_ingredient_chains(["Candied Lemon Peel"], subs)
+        assert chains == [
+            ("Candied Lemon Peel", "Glucose-Fructose Syrup", "Glucose"),
+            ("Candied Lemon Peel", "Glucose-Fructose Syrup", "Fructose"),
+        ]
+
+    def test_cycle_guard(self):
+        subs = {"A": ["B"], "B": ["A"]}
+        chains = expand_ingredient_chains(["A"], subs)
+        # cycle terminates after one revisit; the repeated node stays a leaf
+        assert chains == [("A", "B", "A")]
+
+
+class TestTraceAllergens:
+    def test_direct_hit(self):
+        traces = trace_allergens(["Corn Starch"], {"corn": "Corn"})
+        assert traces == [AllergenTrace("Corn", "Corn Starch", ("Corn Starch",))]
+
+    def test_sub_ingredient_path(self):
+        subs = {"Baking Powder": ["Cornstarch"]}
+        traces = trace_allergens(["Baking Powder"], {"corn": "Corn"}, subs)
+        assert traces == [
+            AllergenTrace("Corn", "Baking Powder", ("Baking Powder", "Cornstarch"))
+        ]
+
+    def test_groups_multiple_allergens(self):
+        subs = {"Greek Yogurt": ["Milk", "Live Cultures"]}
+        traces = trace_allergens(
+            ["Greek Yogurt"], {"milk": "Milk", "egg": "Eggs"}, subs
+        )
+        assert [t.allergen for t in traces] == ["Milk"]
+        assert traces[0].chain == ("Greek Yogurt", "Milk")
+
+    def test_properties_apply_to_whole_chain(self):
+        subs = {"GF Flour Blend": ["Rye Flour"]}
+        traces = trace_allergens(
+            ["GF Flour Blend"],
+            {"wheat": "Wheat", "flour": "Wheat"},
+            subs,
+            ingredient_properties_for_name=lambda n: frozenset({"gluten-free"}),
+        )
+        assert traces == []
+
+    def test_multiple_ingredients_sorted(self):
+        subs = {"Butter": ["Cream"]}
+        traces = trace_allergens(
+            ["Egg", "Butter"], {"egg": "Eggs", "cream": "Milk"}, subs
+        )
+        assert [(t.allergen, t.ingredient) for t in traces] == [
+            ("Eggs", "Egg"),
+            ("Milk", "Butter"),
+        ]
