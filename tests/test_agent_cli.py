@@ -905,3 +905,267 @@ def test_pipe_parse_to_shop(patched: FakeProvider) -> None:
     shop_result = CliRunner().invoke(app, ["shop"], input=parse_result.stdout)
     assert shop_result.exit_code == 0, shop_result.output
     assert "Shopping List" in shop_result.stderr
+
+
+# ── swap command ──────────────────────────────────────────────────────
+
+SWAP_RECIPE = {
+    "name": "Swap Cake",
+    "components": [
+        {
+            "name": "Batter",
+            "ingredients": [
+                {"name": "Wheat Flour", "quantity": 100, "unit": "g"},
+                {"name": "Butter", "quantity": 50, "unit": "g"},
+            ],
+        },
+        {
+            "name": "Topping",
+            "ingredients": [{"name": "wheat flour", "quantity": 10, "unit": "g"}],
+        },
+    ],
+    "prep_time": 10,
+    "cook_time": 30,
+    "servings": 8,
+}
+
+
+def _materials(result) -> list[tuple[str, str, float]]:
+    """(component, ingredient, quantity) triples from a swap recipe stdout."""
+    data = json.loads(result.stdout)
+    return [
+        (comp["name"], m["name"], m["quantity"])
+        for comp in data["components"]
+        for m in comp["materials"]
+    ]
+
+
+def test_swap_single_component(tmp_path) -> None:
+    recipe_file = tmp_path / "recipe.json"
+    recipe_file.write_text(
+        json.dumps({
+            "name": "Swap Cake",
+            "components": [
+                {
+                    "name": "Batter",
+                    "ingredients": [
+                        {"name": "Wheat Flour", "quantity": 100, "unit": "g"},
+                        {"name": "Butter", "quantity": 50, "unit": "g"},
+                    ],
+                }
+            ],
+            "servings": 8,
+        })
+    )
+    result = runner.invoke(
+        app,
+        ["swap", str(recipe_file), "--from", "Wheat Flour", "--to", "Almond Flour"],
+    )
+    assert result.exit_code == 0, result.output
+    # Recipe (data) on stdout, human summary on stderr
+    assert ("Batter", "Almond Flour", 100.0) in _materials(result)
+    assert ("Batter", "Butter", 50.0) in _materials(result)
+    assert "Swapped 'Wheat Flour' -> 'Almond Flour'" in result.stderr
+    assert "Swapped" not in result.stdout
+
+
+def test_swap_matches_case_insensitively_across_components(tmp_path) -> None:
+    recipe_file = tmp_path / "recipe.json"
+    recipe_file.write_text(json.dumps(SWAP_RECIPE))
+    result = runner.invoke(
+        app, ["swap", str(recipe_file), "--from", "WHEAT FLOUR", "--to", "Almond Flour"]
+    )
+    assert result.exit_code == 0, result.output
+    triples = _materials(result)
+    # Both spellings ("Wheat Flour", "wheat flour") matched; quantities kept
+    assert ("Batter", "Almond Flour", 100.0) in triples
+    assert ("Topping", "Almond Flour", 10.0) in triples
+    assert not any("wheat flour" in m.lower() for _, m, _ in triples)
+
+
+def test_swap_share_override(tmp_path) -> None:
+    recipe_file = tmp_path / "recipe.json"
+    recipe_file.write_text(json.dumps(SWAP_RECIPE))
+    result = runner.invoke(
+        app,
+        [
+            "swap",
+            str(recipe_file),
+            "--from",
+            "Wheat Flour",
+            "--to",
+            "Instant Dry Yeast",
+            "--share",
+            "0.33",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    triples = _materials(result)
+    assert ("Batter", "Instant Dry Yeast", 33.0) in triples
+    assert any(
+        comp == "Topping" and name == "Instant Dry Yeast" and pytest.approx(qty) == 3.3
+        for comp, name, qty in triples
+    )
+    assert "share 0.33" in result.stderr
+
+
+def test_swap_only_in_restriction(tmp_path) -> None:
+    recipe_file = tmp_path / "recipe.json"
+    recipe_file.write_text(json.dumps(SWAP_RECIPE))
+    result = runner.invoke(
+        app,
+        [
+            "swap",
+            str(recipe_file),
+            "--from",
+            "Wheat Flour",
+            "--to",
+            "Almond Flour",
+            "--only-in",
+            "Topping",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    triples = _materials(result)
+    assert ("Topping", "Almond Flour", 10.0) in triples
+    assert ("Batter", "Wheat Flour", 100.0) in triples
+
+
+def test_swap_no_match_lists_available(tmp_path) -> None:
+    recipe_file = tmp_path / "recipe.json"
+    recipe_file.write_text(json.dumps(SWAP_RECIPE))
+    result = runner.invoke(
+        app, ["swap", str(recipe_file), "--from", "Rice Flour", "--to", "Quinoa"]
+    )
+    assert result.exit_code == 1
+    assert "no ingredient named 'Rice Flour'" in result.stderr
+    assert "Available ingredients:" in result.stderr
+    assert "Butter" in result.stderr
+    assert result.stdout == ""
+
+
+def test_swap_no_match_in_only_in_component(tmp_path) -> None:
+    recipe_file = tmp_path / "recipe.json"
+    recipe_file.write_text(json.dumps(SWAP_RECIPE))
+    result = runner.invoke(
+        app,
+        [
+            "swap",
+            str(recipe_file),
+            "--from",
+            "Wheat Flour",
+            "--to",
+            "Almond Flour",
+            "--only-in",
+            "Filling",
+        ],
+    )
+    assert result.exit_code == 1
+    assert "in component 'Filling'" in result.stderr
+    assert result.stdout == ""
+
+
+def test_swap_strict_no_match_exits_1(tmp_path) -> None:
+    recipe_file = tmp_path / "recipe.json"
+    recipe_file.write_text(json.dumps(SWAP_RECIPE))
+    result = runner.invoke(
+        app,
+        ["swap", str(recipe_file), "--from", "Rice", "--to", "Quinoa", "--strict"],
+    )
+    assert result.exit_code == 1
+    assert "Available ingredients:" in result.stderr
+
+
+def test_swap_yaml_format(tmp_path) -> None:
+    import yaml
+
+    recipe_file = tmp_path / "recipe.json"
+    recipe_file.write_text(json.dumps(SWAP_RECIPE))
+    result = runner.invoke(
+        app,
+        [
+            "swap",
+            str(recipe_file),
+            "--from",
+            "Wheat Flour",
+            "--to",
+            "Almond Flour",
+            "--format",
+            "yaml",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    data = yaml.safe_load(result.stdout)
+    materials = [m["name"] for c in data["components"] for m in c["materials"]]
+    assert "Almond Flour" in materials
+
+
+def test_swap_reads_stdin() -> None:
+    result = runner.invoke(
+        app,
+        ["swap", "--from", "Wheat Flour", "--to", "Almond Flour"],
+        input=json.dumps(SWAP_RECIPE),
+    )
+    assert result.exit_code == 0, result.output
+    assert ("Batter", "Almond Flour", 100.0) in _materials(result)
+
+
+def test_swap_dash_means_stdin() -> None:
+    result = runner.invoke(
+        app,
+        ["swap", "-", "--from", "Wheat Flour", "--to", "Almond Flour"],
+        input=json.dumps(SWAP_RECIPE),
+    )
+    assert result.exit_code == 0, result.output
+    assert "Swapped" in result.stderr
+
+
+def test_swap_multiple_recipes_exits_2(tmp_path) -> None:
+    a = tmp_path / "a.json"
+    b = tmp_path / "b.json"
+    a.write_text(json.dumps(SWAP_RECIPE))
+    b.write_text(json.dumps(SWAP_RECIPE))
+    result = runner.invoke(
+        app, ["swap", str(a), str(b), "--from", "Wheat Flour", "--to", "Almond Flour"]
+    )
+    assert result.exit_code == 2
+    assert "exactly one recipe" in result.stderr
+
+
+def test_swap_unknown_format_exits_2(tmp_path) -> None:
+    recipe_file = tmp_path / "recipe.json"
+    recipe_file.write_text(json.dumps(SWAP_RECIPE))
+    result = runner.invoke(
+        app,
+        [
+            "swap",
+            str(recipe_file),
+            "--from",
+            "Wheat Flour",
+            "--to",
+            "Almond Flour",
+            "--format",
+            "xml",
+        ],
+    )
+    assert result.exit_code == 2
+
+
+def test_swap_nonpositive_share_exits_2(tmp_path) -> None:
+    recipe_file = tmp_path / "recipe.json"
+    recipe_file.write_text(json.dumps(SWAP_RECIPE))
+    result = runner.invoke(
+        app,
+        [
+            "swap",
+            str(recipe_file),
+            "--from",
+            "Wheat Flour",
+            "--to",
+            "Almond Flour",
+            "--share",
+            "0",
+        ],
+    )
+    assert result.exit_code == 2
+    assert "--share must be positive" in result.stderr

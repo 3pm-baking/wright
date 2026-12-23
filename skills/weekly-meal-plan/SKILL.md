@@ -99,6 +99,7 @@ Show the user:
 | "No API key found" | Set `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY`, or pass `--key` |
 | "The 'openai' package is not installed" | Run with `uvx --with openai` |
 | Same ingredient on multiple lines | `--aliases FILE` with variant → canonical mappings |
+| Swap an ingredient (allergy, substitution) | `swap --from NAME --to NAME` before `shop`; matching is case-insensitive exact, a no-match exits 1 and lists the available ingredient names |
 | User wants different servings per day | `scale` each recipe individually before `shop` — all scaling happens in `scale` (`shop --servings` is deprecated) |
 
 ## Going further

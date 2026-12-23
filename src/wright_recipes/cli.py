@@ -6,6 +6,9 @@ Three commands, composable with pipes:
              Machine-readable output (JSON, YAML) on stdout.
     scale  — scale a single Recipe deterministically (servings, batches).
              Pure transformation: recipe in, scaled recipe out.
+    swap   — substitute an ingredient in a single Recipe (name, share,
+             component filter).  Pure transformation: recipe in, swapped
+             recipe out.
     shop   — turn one or more Recipes into a consolidated shopping list
              (deterministic).  Reads files or stdin; human-readable list
              on stderr, machine-readable plan on stdout.  Scaling flags
@@ -19,6 +22,10 @@ Typical chains:
 
     # one pipe: URL in, shopping list out
     wright-core parse URL | wright-core shop
+
+    # swap an ingredient, then shop
+    wright-core parse URL | wright-core swap --from Flour --to "Almond Flour" \
+        | wright-core shop
 
     # per-recipe scaling, then consolidation
     wright-core parse URL_A | wright-core scale --servings 24 > a.json
@@ -45,7 +52,9 @@ from wright import (
     ProductionItem,
     ProductionRun,
     Recipe,
+    Replacement,
     ServingRange,
+    Substitution,
     generate_shopping_list,
     group_shopping_items,
 )
@@ -212,7 +221,7 @@ def _print_list(shopping) -> None:
 
 @app.callback()
 def _root() -> None:
-    """wright-core CLI (subcommands: parse, scale, shop)."""
+    """wright-core CLI (subcommands: parse, scale, swap, shop)."""
 
 
 @app.command()
@@ -384,6 +393,133 @@ def shop(
         )
     else:
         _err(f"Error: unknown format {output_format!r} (use list, json, or yaml)")
+        raise typer.Exit(2)
+
+
+def _swap_targets(
+    recipe: Recipe, from_name: str, only_in: str | None
+) -> list[tuple[str, str]]:
+    """(component, ingredient) pairs a swap will match, for reporting only.
+
+    Mirrors the documented :meth:`wright.Assembly.substitute` rule
+    (case-insensitive exact ingredient name, optional component filter)
+    so the CLI can report what matched and enforce its no-match error;
+    the substitution itself always runs through ``Assembly.swap``.
+    """
+    targets: list[tuple[str, str]] = []
+    for comp in recipe.components:
+        if only_in is not None and comp.name.lower() != only_in.lower():
+            continue
+        for material in comp.materials:
+            if material.name.lower() == from_name.lower():
+                targets.append((comp.name, material.name))
+    return targets
+
+
+@app.command()
+def swap(
+    paths: list[str] = typer.Argument(  # noqa: B008 - typer's declared pattern
+        None,
+        help=(
+            "Recipe files (JSON or YAML), '-' for stdin, or nothing to read "
+            "stdin. Exactly one recipe per swap, on stdout."
+        ),
+    ),
+    from_name: str = typer.Option(
+        ...,
+        "--from",
+        help="Ingredient name to replace (case-insensitive exact match).",
+    ),
+    to: str = typer.Option(
+        ...,
+        "--to",
+        help="Replacement ingredient name.",
+    ),
+    share: float | None = typer.Option(
+        None,
+        "--share",
+        help=(
+            "Fraction of the matched ingredient's quantity to use "
+            "(e.g. 0.33 for fresh yeast -> instant dry yeast). "
+            "Default 1.0 (mass-conserving)."
+        ),
+    ),
+    only_in: str | None = typer.Option(
+        None,
+        "--only-in",
+        help="Restrict the swap to this component name.",
+    ),
+    strict: bool = typer.Option(
+        False,
+        "--strict",
+        help=(
+            "Forward strict mode to the library (fail if nothing matched). "
+            "The CLI reports a no-match as an error either way."
+        ),
+    ),
+    output_format: str = typer.Option(
+        "json",
+        "--format",
+        help="Output format: json (default) or yaml.",
+    ),
+) -> None:
+    """Substitute an ingredient in a Recipe (stdout).
+
+    Pure transformation: no LLM, no network.  Matching is case-insensitive
+    on exact ingredient name (a no-match exits 1 and lists the available
+    ingredient names).  Use it between 'scale' and 'shop':
+
+        parse URL | wright-core swap --from Flour --to "Almond Flour" \
+            | wright-core shop
+    """
+    recipes = _read_recipes(tuple(paths) if paths else ())
+    if len(recipes) != 1:
+        _err("Error: swap takes exactly one recipe (use shop to consolidate).")
+        raise typer.Exit(2)
+    recipe = recipes[0]
+    if share is not None and share <= 0:
+        _err(f"Error: --share must be positive, got {share}.")
+        raise typer.Exit(2)
+
+    targets = _swap_targets(recipe, from_name, only_in)
+    if not targets:
+        available = sorted({m.name for c in recipe.components for m in c.materials})
+        scope = f" in component {only_in!r}" if only_in is not None else ""
+        _err(f"Error: no ingredient named {from_name!r}{scope} in {recipe.name!r}.")
+        _err(f"Available ingredients: {', '.join(available)}")
+        raise typer.Exit(1)
+
+    # Build the Substitution directly so --share lands on the replacement
+    # (a string target via swap() would keep the default share of 1.0 and
+    # conflict with a mass-changing total).
+    fraction = share if share is not None else 1.0
+    sub = Substitution(
+        from_name=from_name,
+        replacements=[Replacement(name=to, share=fraction)],
+        component=only_in,
+        total=fraction,
+    )
+    try:
+        swapped = recipe.swap(sub, strict=strict)
+    except ValueError as exc:
+        available = sorted({m.name for c in recipe.components for m in c.materials})
+        _err(f"Error: {exc}")
+        _err(f"Available ingredients: {', '.join(available)}")
+        raise typer.Exit(1) from exc
+
+    matched_components = ", ".join(dict.fromkeys(comp for comp, _ in targets))
+    share_note = f" (share {share:g})" if share is not None else ""
+    _err(
+        f"Swapped {from_name!r} -> {to!r}{share_note} in "
+        f"{len(targets)} place(s): {matched_components}."
+    )
+
+    if output_format == "json":
+        typer.echo(recipe_to_json(swapped))
+    elif output_format == "yaml":
+        typer.echo(recipe_to_yaml(swapped))
+    else:
+        _err(f"Error: unknown format {output_format!r} (use json or yaml)")
         raise typer.Exit(2)
 
 

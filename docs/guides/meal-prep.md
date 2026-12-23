@@ -246,6 +246,9 @@ Weekly Meal Plan
 ## Making it your own
 
 - **Swap recipes** — replace any recipe in the schedule dict.
+- **Swap an ingredient** — substitute an item across every recipe before
+  planning with `recipe.swap("Almond Milk", "Oat Milk")`
+  (case-insensitive exact name matching; see [Models](core/models.md)).
 - **Change batch sizes** — adjust the quantity per meal (e.g. `("Overnight Oats", 2, "breakfast")`).
 - **Add more cook days** — extend the `mon_to_wed` set to three or four cook sessions.
 - **Add costs** — pipe the shopping list through `calculate_shopping_list_cost()` to get

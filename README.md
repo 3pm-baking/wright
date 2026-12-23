@@ -61,6 +61,11 @@ uvx --with openai wright-core parse URL_A | uvx wright-core scale --servings 24 
 uvx --with openai wright-core parse URL_B | uvx wright-core scale --batches 2 > b.json
 uvx wright-core shop a.json b.json
 
+# Swap an ingredient (dietary need, substitution), then shop
+uvx --with openai wright-core parse URL \
+  | uvx wright-core swap --from "Wheat Flour" --to "Almond Flour" \
+  | uvx wright-core shop
+
 # Machine-readable output for agents (stdout)
 uvx --with openai wright-core parse URL | uvx wright-core shop --format json
 ```
