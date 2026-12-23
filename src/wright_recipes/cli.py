@@ -189,14 +189,25 @@ def _build_plan(
     )
 
 
+KITCHEN_ITEMS = frozenset({"water", "tap water"})
+
+
 def _print_list(shopping) -> None:
-    """Human-readable grouped shopping list, on stderr."""
+    """Human-readable grouped shopping list, on stderr.
+
+    Kitchen-stocked items (tap water) are excluded from the list.  When
+    stdout is redirected (the usual piping/capture case), one note line
+    on stderr points at ``--format json/yaml`` for stdout output.
+    """
     grouped = group_shopping_items(
         shopping.all_items,
+        kitchen_items=KITCHEN_ITEMS,
         category_rules=DEFAULT_CATEGORY_RULES,
     )
     width = 62
     divider = "-" * width
+    if not sys.stdout.isatty():
+        _err("note: the list goes to stderr; use --format json/yaml for stdout output")
     _err("")
     _err("Shopping List".center(width))
     _err(divider)
