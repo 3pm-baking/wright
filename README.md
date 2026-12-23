@@ -426,16 +426,22 @@ Merge PRs to `main` → set `version` in `pyproject.toml` → tag → publish.
 1. Merge PRs to `main` and confirm CI is green.
 2. Set `project.version` in `pyproject.toml` to the version you intend to ship.
 3. Tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-4. Create the GitHub release for that tag. The
-   [Publish to PyPI workflow](.github/workflows/publish.yml) builds the sdist
-   and wheel, verifies the artifact version matches the released tag (it fails
-   otherwise), and publishes to PyPI via OIDC trusted publishing.
-5. Verify: `pip index versions wright-core` (or the PyPI project page) shows the
-   new version, and `pip download wright-core==X.Y.Z --no-deps -d /tmp/dist`
-   pulls the fresh artifact.
+4. Create the GitHub release for that tag with **generated release notes**:
+   `gh release create vX.Y.Z --generate-notes` (or "Generate release notes"
+   in the UI). Do not hand-write notes; sections come from merged PR titles
+   and the repo's labels (`bug`, `enhancement`, ...).
+5. The [Publish to PyPI workflow](.github/workflows/publish.yml) builds the
+   sdist and wheel, verifies the artifact version matches the released tag
+   (it fails otherwise), and publishes to PyPI via OIDC trusted publishing.
+6. Verify: `pip index versions wright-core` (or the PyPI project page) shows
+   the new version, `pip download wright-core==X.Y.Z --no-deps -d /tmp/dist`
+   pulls the fresh artifact, and a smoke run pinned to the published version
+   only (`uvx --from 'wright-core==X.Y.Z' ...`) behaves like local `main`.
 
 Publishing requires a one-time trusted-publisher entry on the PyPI project
-(owner `3pm-baking`, repository `wright`, workflow `publish.yml`).
+(owner `3pm-baking`, repository `wright`, workflow `publish.yml`, environment
+blank). With that in place publishing needs no token; without it the publish
+step fails with an OIDC error.
 
 ## License
 
