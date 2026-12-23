@@ -25,6 +25,32 @@ plugins:
             show_source: false
             inherited_members: true
   - search
+  - llmstxt:
+      markdown_description: |
+        wright is a pure Python library for bills of materials, recipe costing,
+        shopping list aggregation, unit conversion, allergen detection, and
+        nutrition analysis. It models recipes and assemblies as trees of items
+        with quantities and prices, aggregates costs deterministically from the
+        leaves up, and exposes plain dataclasses suitable for LLM agents to
+        inspect and compute over without side effects.
+      sections:
+        Getting Started:
+          - guides/getting-started.md
+        Core Concepts:
+          - guides/core/models.md
+          - guides/core/costing.md
+          - guides/core/planning.md
+          - guides/core/allergens-nutrition.md
+        Guides:
+          - guides/agents.md
+          - guides/meal-prep.md
+          - guides/restaurant.md
+          - guides/domains.md
+          - guides/macro-tracking.md
+          - guides/customization.md
+        API Reference:
+          - api.md
+      full_output: llms-full.txt
 
 nav:
   - Introduction: index.md
