@@ -1,6 +1,6 @@
 """wright-core CLI: chainable recipe extraction and shopping-list planning.
 
-Three commands, composable with pipes:
+Four commands, composable with pipes:
 
     parse  — fetch a recipe web page, extract a validated Recipe (LLM).
              Machine-readable output (JSON, YAML) on stdout.
