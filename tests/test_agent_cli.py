@@ -905,3 +905,36 @@ def test_pipe_parse_to_shop(patched: FakeProvider) -> None:
     shop_result = CliRunner().invoke(app, ["shop"], input=parse_result.stdout)
     assert shop_result.exit_code == 0, shop_result.output
     assert "Shopping List" in shop_result.stderr
+
+
+def test_shop_stderr_note_when_stdout_redirected() -> None:
+    """With --format list and stdout captured (not a tty), a one-line
+    stderr note points at --format json/yaml for stdout output."""
+    result = CliRunner().invoke(app, ["shop"], input=json.dumps(VALID_RECIPE))
+    assert result.exit_code == 0, result.output
+    notes = [ln for ln in result.stderr.splitlines() if "--format json" in ln]
+    assert len(notes) == 1, result.stderr
+    assert "Shopping List" in result.stderr
+    assert "Shopping List" not in result.stdout
+
+
+def test_shop_excludes_tap_water_from_list() -> None:
+    """Water / tap water are pantry items, not purchase lines."""
+    recipe = {
+        "name": "Pasta",
+        "components": [
+            {
+                "name": "Main",
+                "ingredients": [
+                    {"name": "Tap Water", "quantity": 2, "unit": "cup"},
+                    {"name": "Water", "quantity": 1, "unit": "cup"},
+                    {"name": "Flour", "quantity": 2, "unit": "cup"},
+                ],
+            }
+        ],
+        "servings": 4,
+    }
+    result = CliRunner().invoke(app, ["shop"], input=json.dumps(recipe))
+    assert result.exit_code == 0, result.output
+    assert "Water" not in result.stderr
+    assert "Flour" in result.stderr
