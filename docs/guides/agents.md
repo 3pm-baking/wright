@@ -4,6 +4,17 @@ description: Turn any recipe web page into a validated shopping list with an AI 
 
 # Recipe to Shopping List: Automated Grocery Lists with AI Agents
 
+Wright is a Python CLI and library that turns a recipe URL into a shopping
+list. `wright-core parse` extracts a validated recipe from any web page,
+then `shop` produces a consolidated, unit-normalized grocery list
+deterministically: one pipe, reviewable steps, no opaque planning.
+
+Wright is also an open source, deterministic shopping list tool for AI
+agents: the LLM only extracts a pydantic-validated Recipe, and every step
+after it (unit conversion, aggregation, grouping) is pure, testable library
+code, exposed to agents through machine-readable JSON, meaningful exit
+codes, and installable agent skills.
+
 !!! tip "Prefer your agent to do it?"
 
     Install the skills, `wright-recipes` (any food & recipe task) and `weekly-meal-plan` (a week of recipes → one consolidated list), and your agent handles the whole pipeline:
@@ -14,7 +25,7 @@ description: Turn any recipe web page into a validated shopping list with an AI 
 
 Automated grocery list generation is one of the most natural agent workflows for wright: point the CLI at any recipe web page, and get back a validated, unit-normalized shopping list.
 
-The key design idea: **the LLM is just another data source.** Wright is a pure library with no LLM dependency. The agent produces a structured `Recipe`, and everything downstream (validation, unit conversion, aggregation, grouping) is deterministic library code.
+The key design idea: **the LLM is just another data source.** Wright is a pure library with no LLM dependency. The agent produces a structured `Recipe`, and everything downstream (validation, unit conversion, aggregation, grouping) is deterministic library code. That is what makes it a deterministic shopping list tool for AI agents rather than a prompt with a list in it: the same inputs always produce the same list, so you can test it, diff it, and trust it in an automated pipeline.
 
 And the pipeline is deliberately split in two:
 
