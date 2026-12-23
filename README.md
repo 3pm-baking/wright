@@ -66,7 +66,9 @@ uvx --with openai wright-core parse URL | uvx wright-core shop --format json
 ```
 
 Supported providers: OpenAI, Anthropic, Gemini (via its OpenAI-compatible
-endpoint). Pages with schema.org JSON-LD get authoritative structured input
+endpoint). Any OpenAI-compatible endpoint works too: add
+`--base-url https://openrouter.ai/api/v1 --provider openai --model <model>`
+for OpenRouter, OpenCode, LM Studio, or Ollama. Pages with schema.org JSON-LD get authoritative structured input
 automatically. See the [agents guide](https://wright.germanbakingasheville.com/guides/agents/)
 for the full pipeline, the comparison with other tools, and how to call it
 from an agent.

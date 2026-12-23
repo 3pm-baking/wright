@@ -230,8 +230,8 @@ REPL with wright available.
 |---|---|---|
 | "content filter interrupted extraction" | Provider safety filter tripped by the page | Retry once; try `--provider anthropic` |
 | HTTP 404 on parse | Guessed or dead URL | Verify the URL in a browser first |
-| "The 'openai' package is not installed" | SDK missing | Run with `uvx --with openai` (or `--with anthropic`) |
-| "No API key found" | No key in env or `--key` | Set `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` |
+| "The 'openai' package is not installed" | SDK missing | Run with `uvx --with openai` (or `--with anthropic`); gemini runs through the OpenAI-compatible endpoint, so it needs the `openai` package (`uvx --with openai`, NOT `google-genai`) |
+| "No API key found" | No key in env or `--key` | Set `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY`; `GOOGLE_GENERATIVE_AI_API_KEY` also works for gemini |
 | Same ingredient on multiple lines | Sites name it differently | `--aliases FILE` with variant → canonical mappings |
 | Fractional discrete quantities ("Egg 0.57 each", "0.5 can") | Scaling below the recipe's native yield | Exact scaled math, not a rounding error. Interpret in context: some items split fine (half a can), others do not (a fraction of an egg means "at least one"). Prefer `scale --batches` (whole-recipe multiples) when a recipe does not halve cleanly |
 | Model output fails validation | Prose page, complex quantities | Built-in retry usually handles it; check JSON-LD pages for best results |
