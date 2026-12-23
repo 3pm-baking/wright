@@ -32,8 +32,8 @@ cake = Recipe(
     ],
 )
 
-double = cake * 2        # every quantity doubles
-half = cake * 0.5        # exact fractional math, no rounding
+double = cake * 2  # every quantity doubles
+half = cake * 0.5  # exact fractional math, no rounding
 three_batches = cake.size_up(3)
 ```
 
@@ -71,7 +71,7 @@ from wright.units import ureg, parse_quantity
 
 ureg.define("loaf = 1 * count")
 ureg.define("@alias loaf = loaves")
-parse_quantity(2, "loaves").magnitude    # 2.0
+parse_quantity(2, "loaves").magnitude  # 2.0
 ```
 
 Registries are injectable, which matters when two libraries must not share
@@ -83,7 +83,7 @@ from wright.units import parse_quantity
 
 my_ureg = pint.UnitRegistry()
 my_ureg.define("crate = 24 * each")
-parse_quantity(3, "crate", ureg=my_ureg).to("each").magnitude    # 72.0
+parse_quantity(3, "crate", ureg=my_ureg).to("each").magnitude  # 72.0
 ```
 
 ## Volume to grams from density
@@ -96,9 +96,9 @@ sections, and costing functions use it automatically:
 from wright import Material, convert_ingredient_to_grams
 
 densities = {
-    "liquids": {"Honey": 1.44},                      # g per ml
-    "volume_weights": {"Flour": {"cup": 120.0}},     # g per cup
-    "unit_weights": {"Egg": 50.0},                   # g per item
+    "liquids": {"Honey": 1.44},  # g per ml
+    "volume_weights": {"Flour": {"cup": 120.0}},  # g per cup
+    "unit_weights": {"Egg": 50.0},  # g per item
 }
 
 honey = Material(name="Honey", quantity=3, unit="tbsp")

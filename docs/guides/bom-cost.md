@@ -44,7 +44,7 @@ deck = Assembly(
                     name="Concrete Mix",
                     quantity=8,
                     unit="bag",
-                    equivalent_quantity=60,   # 1 bag = 60 lb
+                    equivalent_quantity=60,  # 1 bag = 60 lb
                     equivalent_unit="lb",
                 ),
             ],
