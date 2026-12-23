@@ -65,7 +65,9 @@ Real output from a live run (banana bread, extracted from loveandlemons.com):
   Walnuts                          10 tbsp
 ```
 
-## The three commands
+## Command stages
+
+One command per stage of the pipeline: extract a recipe, transform it, aggregate it. New commands slot into the stage that matches what they do; this guide grows by example, not by count.
 
 ### `parse`: extraction (probabilistic)
 
@@ -93,6 +95,23 @@ wright-core scale recipe.yaml --servings 16 --batches 2  # both combine
 
 A pure stream transformation: one recipe in, scaled recipe out (JSON by
 default, `--format yaml` available). All scaling, per-recipe or uniform, happens here, before `shop`.
+
+### `swap`: per-ingredient substitution (deterministic, no LLM, no network)
+
+```bash
+wright-core swap recipe.yaml --from "Wheat Flour" --to "Almond Flour"  # 1:1 rename
+wright-core swap recipe.yaml --from "Fresh Yeast" --to "Instant Dry Yeast" --share 0.33
+wright-core swap recipe.yaml --from "Flour" --to "GF Flour" --only-in "Topping"
+echo '<recipe-json>' | wright-core swap --from "Butter" --to "Margarine"  # stdin
+```
+
+A pure stream transformation: one recipe in, swapped recipe out (JSON by
+default, `--format yaml` available). Matching is case-insensitive on exact
+ingredient name; `--only-in` restricts the swap to one component and
+`--share N` sets the fraction of the matched quantity to use. A no-match
+exits 1 and lists the available ingredient names. For splits across two
+replacement ingredients, chain two `swap` calls or use the library's
+`Assembly.swap()` split forms. All swaps belong here, before `shop`.
 
 ### `shop`: planning (deterministic, no LLM, no network)
 
@@ -153,6 +172,9 @@ uvx wright-core shop a.json b.json
 
 # Weekly planning: consolidate a week of recipes
 cat monday.yaml tuesday.yaml wednesday.yaml | wright-core shop
+
+# Ingredient substitution before planning
+wright-core swap recipe.yaml --from "Wheat Flour" --to "Almond Flour" | wright-core shop
 ```
 
 Output streams follow the standard convention: machine-readable output (JSON, YAML) goes to stdout, human-readable output and diagnostics go to stderr. Exit codes: 0 success, 1 failure, 2 bad flags. Agents can rely on stdout being clean, parseable data.
@@ -281,6 +303,10 @@ OpenAI, Anthropic, and Gemini (via its OpenAI-compatible endpoint). You bring yo
 ### How do I double a recipe or scale it to more servings?
 
 Use `scale` before shopping: `scale --servings N` rescales the recipe to a serving count (a recipe serving 8, scaled to 16, doubles every quantity); `scale --batches N` makes the recipe N times as a unit of production ("cook it twice"). They combine: `scale --servings 16 --batches 2` is "the 16-serving version, made twice". Scaling belongs to `scale`, consolidation to `shop`.
+
+### How do I substitute an ingredient?
+
+Use `swap` before shopping: `swap --from "Wheat Flour" --to "Almond Flour"` renames the ingredient everywhere in one recipe (case-insensitive exact match); add `--only-in "Topping"` to restrict it to one component and `--share 0.33` for mass-changing conversions (fresh yeast → instant dry yeast). A no-match exits 1 and lists the available ingredient names, so a mis-typed name fails loudly. Substitution belongs to `swap`, consolidation to `shop`.
 
 ### Can I use this from an agent?
 

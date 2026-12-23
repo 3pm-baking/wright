@@ -43,6 +43,7 @@ uvx --with openai wright-core parse URL | uvx wright-core shop --format json
 |---|---|---|
 | `parse <url>` | extraction (LLM) | `--provider openai\|anthropic\|gemini`, `--key`, `--model`, `--base-url`, `--context`, `--format json\|yaml` |
 | `scale` | per-recipe transform | `--servings N`, `--batches N`; recipe in, scaled recipe out |
+| `swap` | per-recipe transform | `--from NAME --to NAME`, `--share N`, `--only-in COMPONENT`, `--strict`; recipe in, swapped recipe out; no-match exits 1 and lists available ingredient names |
 | `shop` | planning (deterministic) | files or stdin; `--units us\|metric`, `--format list\|json\|yaml`, `--aliases FILE`. Scaling flags are deprecated — use `scale` before `shop` |
 
 Conventions: machine-readable output (JSON, YAML) on stdout; human
@@ -154,7 +155,7 @@ supplies no recipe URL ("I want to make pizza this week"):
 
 ## The library is the rest
 
-The CLI covers extract → scale → shop. The library covers costing,
+The CLI covers extract → scale → swap → shop. The library covers costing,
 allergens, nutrition, supply, and custom pipelines — all injectable,
 no I/O in the core. Use a PEP 723 script:
 
