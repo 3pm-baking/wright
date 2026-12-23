@@ -222,7 +222,8 @@ def parse(
         None,
         "--key",
         help=(
-            "API key. Defaults to OPENAI_API_KEY / ANTHROPIC_API_KEY / GEMINI_API_KEY."
+            "API key. Defaults to OPENAI_API_KEY / ANTHROPIC_API_KEY / "
+            "GEMINI_API_KEY / GOOGLE_GENERATIVE_AI_API_KEY."
         ),
     ),
     provider: str | None = typer.Option(

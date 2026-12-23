@@ -41,7 +41,7 @@ uvx --with openai wright-core parse URL | uvx wright-core shop --format json
 
 | Command | Stage | Notes |
 |---|---|---|
-| `parse <url>` | extraction (LLM) | `--provider openai\|anthropic\|gemini`, `--key`, `--model`, `--context`, `--format json\|yaml` |
+| `parse <url>` | extraction (LLM) | `--provider openai\|anthropic\|gemini`, `--key`, `--model`, `--base-url`, `--context`, `--format json\|yaml` |
 | `scale` | per-recipe transform | `--servings N`, `--batches N`; recipe in, scaled recipe out |
 | `shop` | planning (deterministic) | files or stdin; `--units us\|metric`, `--format list\|json\|yaml`, `--aliases FILE`. Scaling flags are deprecated — use `scale` before `shop` |
 
