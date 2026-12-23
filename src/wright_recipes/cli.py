@@ -13,6 +13,8 @@ Four commands, composable with pipes:
              (deterministic).  Reads files or stdin; human-readable list
              on stderr, machine-readable plan on stdout.  Scaling flags
              are deprecated — scale before shopping.
+    plan   — production-run specs (dates, batches) plus the Recipes in,
+             one consolidated plan document out (deterministic).
 
 The seam between parse and shop is deliberate: extraction is
 probabilistic, planning is deterministic, and the boundary is where
@@ -31,6 +33,9 @@ Typical chains:
     wright-core parse URL_A | wright-core scale --servings 24 > a.json
     wright-core parse URL_B | wright-core scale --batches 2 > b.json
     wright-core shop a.json b.json
+
+    # a week of cook nights: runs in, one plan + grocery list out
+    wright-core plan week-runs.yaml recipes/
 
 Errors and diagnostics always go to stderr; stdout is clean data.
 Exit codes: 0 success, 1 failure, 2 bad flags.
@@ -183,13 +188,19 @@ def _build_plan(
     recipes: list[Recipe],
     units: str,
     aliases: dict[str, str] | None = None,
+    session: ProductionRun | None = None,
 ):
-    """Generate the consolidated shopping list (no scaling; use 'scale')."""
-    session = ProductionRun(
-        date=date.today(),
-        production=[ProductionItem(assembly=r.name, quantity=1) for r in recipes],
-        target_dates=[date.today()],
-    )
+    """Generate the consolidated shopping list (no scaling; use 'scale').
+
+    ``session`` overrides the default one-recipe-one-batch run so 'plan'
+    can supply its own merged production runs.
+    """
+    if session is None:
+        session = ProductionRun(
+            date=date.today(),
+            production=[ProductionItem(assembly=r.name, quantity=1) for r in recipes],
+            target_dates=[date.today()],
+        )
     return generate_shopping_list(
         session,
         recipes,
@@ -232,7 +243,7 @@ def _print_list(shopping) -> None:
 
 @app.callback()
 def _root() -> None:
-    """wright-core CLI (subcommands: parse, scale, swap, shop)."""
+    """wright-core CLI (subcommands: parse, scale, swap, shop, plan)."""
 
 
 @app.command()
@@ -593,6 +604,191 @@ def scale(
         typer.echo(recipe_to_yaml(scaled))
     else:
         _err(f"Error: unknown format {output_format!r} (use json or yaml)")
+        raise typer.Exit(2)
+
+
+def _load_spec_runs(text: str, source: str) -> list[ProductionRun]:
+    """Parse a plan spec: one ProductionRun document, or a list of them."""
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        try:
+            data = yaml.safe_load(text)
+        except yaml.YAMLError as exc:
+            _err(f"Error: {source} is neither valid JSON nor YAML: {exc}")
+            raise typer.Exit(1) from exc
+    docs = data if isinstance(data, list) else [data]
+    try:
+        return [ProductionRun.model_validate(doc) for doc in docs]
+    except Exception as exc:
+        _err(f"Error: {source} is not a valid production-run spec: {exc}")
+        raise typer.Exit(1) from exc
+
+
+def _collect_recipe_paths(paths: list[str]) -> tuple[str, ...]:
+    """Expand directory args into their recipe files (json/yaml/yml)."""
+    expanded: list[str] = []
+    for raw in paths:
+        path = Path(raw)
+        if not path.is_dir():
+            expanded.append(raw)
+            continue
+        found = sorted(
+            p for suffix in ("*.json", "*.yaml", "*.yml") for p in path.glob(suffix)
+        )
+        if not found:
+            _err(f"Error: no recipe files (*.json, *.yaml, *.yml) in: {path}")
+            raise typer.Exit(1)
+        expanded.extend(str(p) for p in found)
+    return tuple(expanded)
+
+
+def _print_plan_md(runs: list[ProductionRun], shopping) -> None:
+    """The plan document on stdout: per-run table, then the grouped list."""
+    lines = ["# Plan", ""]
+    lines.append("| Date | Assembly | Quantity | Target dates |")
+    lines.append("|---|---|---|---|")
+    for run in runs:
+        targets = ", ".join(str(d) for d in run.target_dates)
+        for item in run.production:
+            lines.append(
+                f"| {run.date} | {item.assembly} | {item.quantity:g} | {targets} |"
+            )
+    lines.append("")
+    lines.append("## Shopping list")
+    lines.append("")
+    for group in group_shopping_items(
+        shopping.all_items,
+        kitchen_items=KITCHEN_ITEMS,
+        category_rules=DEFAULT_CATEGORY_RULES,
+    ):
+        lines.append(f"### {group.group_name}")
+        lines.append("")
+        for item in group.items:
+            lines.append(f"- {item.name:<24s} {item.quantity:>10g} {item.unit}")
+        lines.append("")
+    typer.echo("\n".join(lines))
+
+
+def _plan_payload(runs: list[ProductionRun], shopping) -> dict:
+    """Machine-readable plan: the runs plus the consolidated list."""
+    return {
+        "runs": [run.model_dump(mode="json") for run in runs],
+        "shopping_list": {
+            "groups": [
+                {
+                    "group_name": group.group_name,
+                    "items": [
+                        {
+                            "name": item.name,
+                            "quantity": item.quantity,
+                            "unit": item.unit,
+                            "tags": item.tags,
+                        }
+                        for item in group.items
+                    ],
+                }
+                for group in group_shopping_items(
+                    shopping.all_items,
+                    kitchen_items=KITCHEN_ITEMS,
+                    category_rules=DEFAULT_CATEGORY_RULES,
+                )
+            ],
+        },
+    }
+
+
+@app.command()
+def plan(
+    spec: str = typer.Argument(
+        ...,
+        help=(
+            "JSON or YAML file with one ProductionRun document, or a list of "
+            "them (fields: date, target_dates, production [{assembly, "
+            "quantity}]). Multiple runs are merged into one list."
+        ),
+    ),
+    paths: list[str] = typer.Argument(  # noqa: B008 - typer's declared pattern
+        None,
+        help=(
+            "Recipe files (JSON or YAML) or directories of them. Assemblies "
+            "are matched by recipe name."
+        ),
+    ),
+    units: str = typer.Option(
+        "us",
+        "--units",
+        help="Display units: us (cups/tbsp) or metric (g/ml/kg).",
+    ),
+    aliases: str | None = typer.Option(
+        None,
+        "--aliases",
+        help=(
+            "YAML or JSON file with extra ingredient-name mappings "
+            "(variant -> canonical), merged over the built-in map."
+        ),
+    ),
+    output_format: str = typer.Option(
+        "md",
+        "--format",
+        help="md (the plan document), json or yaml (runs + shopping list).",
+    ),
+) -> None:
+    """Build a consolidated plan and shopping list from production-run specs.
+
+    Deterministic: no LLM, no network.  Unlike shop's human list (which
+    goes to stderr), plan's document IS the product and goes to stdout —
+    it is a planning artifact meant for files, diffs, and machine
+    comparison.  Kitchen-stocked items (tap water) are excluded.
+    """
+    spec_path = Path(spec)
+    if not spec_path.exists():
+        _err(f"Error: file not found: {spec_path}")
+        raise typer.Exit(1)
+    runs = _load_spec_runs(spec_path.read_text(), str(spec_path))
+    if not runs:
+        _err(f"Error: {spec_path} contains no production runs.")
+        raise typer.Exit(1)
+
+    recipes = _read_recipes(_collect_recipe_paths(paths or []))
+    if not recipes:
+        _err("Error: no recipes provided.")
+        raise typer.Exit(1)
+
+    referenced = {item.assembly for run in runs for item in run.production}
+    missing = sorted(referenced - {r.name for r in recipes})
+    if missing:
+        _err(
+            f"Error: spec references assemblies not among the provided "
+            f"recipes: {', '.join(missing)}"
+        )
+        raise typer.Exit(1)
+
+    custom_aliases: dict[str, str] | None = None
+    if aliases:
+        try:
+            custom_aliases = load_aliases(aliases)
+        except (FileNotFoundError, ValueError) as exc:
+            _err(f"Error: {exc}")
+            raise typer.Exit(1) from exc
+
+    merged = runs[0]
+    for run in runs[1:]:
+        merged = merged + run
+    shopping = _build_plan(recipes, units, custom_aliases, session=merged)
+
+    if output_format == "md":
+        _print_plan_md(runs, shopping)
+    elif output_format == "json":
+        typer.echo(json.dumps(_plan_payload(runs, shopping), indent=2))
+    elif output_format == "yaml":
+        typer.echo(
+            yaml.safe_dump(
+                _plan_payload(runs, shopping), sort_keys=False, allow_unicode=True
+            )
+        )
+    else:
+        _err(f"Error: unknown format {output_format!r} (use md, json, or yaml)")
         raise typer.Exit(2)
 
 

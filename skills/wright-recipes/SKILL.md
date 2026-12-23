@@ -45,6 +45,7 @@ uvx --with openai wright-core parse URL | uvx wright-core shop --format json
 | `scale` | per-recipe transform | `--servings N`, `--batches N`; recipe in, scaled recipe out |
 | `swap` | per-recipe transform | `--from NAME --to NAME`, `--share N`, `--only-in COMPONENT`, `--strict`; recipe in, swapped recipe out; no-match exits 1 and lists available ingredient names |
 | `shop` | planning (deterministic) | files or stdin; `--units us\|metric`, `--format list\|json\|yaml`, `--aliases FILE`. Scaling flags are deprecated — use `scale` before `shop` |
+| `plan SPEC [RECIPE...]` | aggregate (deterministic) | spec file of one ProductionRun or a list (`date`, `target_dates`, `production: [{assembly, quantity}]`) + recipe files/dirs; runs merged, plan doc (per-run table + grouped list) on stdout; `--units us\|metric`, `--format md\|json\|yaml`, `--aliases FILE`. Missing assemblies exit 1 and are listed |
 
 Conventions: machine-readable output (JSON, YAML) on stdout; human
 output and diagnostics on stderr; exit codes 0 (success), 1 (failure),

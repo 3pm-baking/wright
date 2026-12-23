@@ -68,7 +68,16 @@ uvx --with openai wright-core parse URL \
 
 # Machine-readable output for agents (stdout)
 uvx --with openai wright-core parse URL | uvx wright-core shop --format json
+
+# A week of cook nights: production runs in, one plan + grocery list out
+uvx wright-core plan week-runs.yaml recipes/
 ```
+
+`plan` takes a JSON or YAML file of one ProductionRun document (or a list:
+`date`, `target_dates`, `production: [{assembly, quantity}]`) plus the recipe
+files (or a directory of them), merges the runs, and prints a plan document —
+per-run table and grouped shopping list — to stdout (`--format json|yaml` for
+machine-readable output, `--units metric` for g/kg display).
 
 Supported providers: OpenAI, Anthropic, Gemini (via its OpenAI-compatible
 endpoint). Any OpenAI-compatible endpoint works too: add
