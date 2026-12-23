@@ -81,6 +81,27 @@ Show the user:
 - The consolidated shopping list, grouped by store section
 - Any recipes that failed extraction and the proposed substitutes
 
+## One command
+
+When the week is already a schedule — cook nights, batches, days each dish
+covers — `wright-core plan` does steps 2 and 3 in one shot. Write the week as
+production runs (one run per cook night: `date`, `target_dates`,
+`production: [{assembly, quantity}]`), then:
+
+```bash
+uvx wright-core plan week-runs.yaml recipes/
+uvx wright-core plan week-runs.yaml recipes/ --units metric
+```
+
+Runs merge into one consolidated list, the plan document (per-run table plus
+grouped grocery list) goes to stdout — pipe it to a file, diff it week over
+week, or take `--format json` for further chaining.
+
+The manual scale-then-shop chain above stays the fallback: use it when you
+extracted recipes this run (so batches come from `scale`, not a schedule
+file), when per-recipe scaling flags are still changing, or when the user
+wants to review each scaled recipe before consolidation.
+
 ## Validation
 
 - Every `parse` and `shop` exits 0; diagnostics are on stderr, data on

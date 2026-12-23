@@ -1306,3 +1306,206 @@ def test_shop_excludes_tap_water_from_list() -> None:
     assert result.exit_code == 0, result.output
     assert "Water" not in result.stderr
     assert "Flour" in result.stderr
+
+
+# ── plan command ──────────────────────────────────────────────────────
+
+PLAN_RECIPE = {
+    "name": "Rice Bowl",
+    "components": [
+        {
+            "name": "Base",
+            "ingredients": [
+                {"name": "Rice", "quantity": 2, "unit": "cup"},
+                {"name": "Water", "quantity": 3, "unit": "cup"},
+                {"name": "Egg", "quantity": 2, "unit": "each"},
+            ],
+        }
+    ],
+    "prep_time": 5,
+    "cook_time": 20,
+    "servings": 4,
+}
+
+
+def _write_plan_recipe(tmp_path) -> str:
+    recipe_file = tmp_path / "rice-bowl.json"
+    recipe_file.write_text(json.dumps(PLAN_RECIPE))
+    return str(recipe_file)
+
+
+def test_plan_two_runs_merge_shared_assembly(tmp_path) -> None:
+    """Two runs producing the same assembly consolidate into one list."""
+    recipe_path = _write_plan_recipe(tmp_path)
+    spec = tmp_path / "runs.yaml"
+    spec.write_text(
+        "- date: '2026-12-28'\n"
+        "  target_dates: ['2026-12-28', '2026-12-29']\n"
+        "  production:\n"
+        "  - assembly: Rice Bowl\n"
+        "    quantity: 2\n"
+        "- date: '2026-12-30'\n"
+        "  target_dates: ['2026-12-30']\n"
+        "  production:\n"
+        "  - assembly: Rice Bowl\n"
+        "    quantity: 3\n"
+    )
+    result = CliRunner().invoke(app, ["plan", str(spec), recipe_path])
+    assert result.exit_code == 0, result.output
+    # Both runs appear in the per-run table
+    assert "2026-12-28" in result.stdout
+    assert "2026-12-30" in result.stdout
+    # Quantities sum across runs: (2 + 3) batches x 2 eggs = 10, one line
+    egg_lines = [
+        ln for ln in result.stdout.splitlines() if "Egg" in ln and ln.startswith("-")
+    ]
+    assert len(egg_lines) == 1
+    assert "10" in egg_lines[0]
+
+
+def test_plan_single_run_md_happy_path(tmp_path) -> None:
+    """Default output is the plan document on stdout."""
+    recipe_path = _write_plan_recipe(tmp_path)
+    spec = tmp_path / "run.yaml"
+    spec.write_text(
+        "date: '2026-12-28'\n"
+        "target_dates: ['2026-12-28', '2026-12-29']\n"
+        "production:\n"
+        "- assembly: Rice Bowl\n"
+        "  quantity: 1\n"
+    )
+    result = CliRunner().invoke(app, ["plan", str(spec), recipe_path])
+    assert result.exit_code == 0, result.output
+    assert "# Plan" in result.stdout
+    assert "| Date | Assembly | Quantity | Target dates |" in result.stdout
+    assert "Rice Bowl" in result.stdout
+    assert "## Shopping list" in result.stdout
+    assert "### " in result.stdout  # group headings
+    # plan's product is the plan: stdout, not stderr (deliberate, unlike shop)
+    assert "Plan" not in result.stderr
+
+
+def test_plan_missing_assembly_exits_1(tmp_path) -> None:
+    """A production item naming an unknown assembly fails and lists it."""
+    recipe_path = _write_plan_recipe(tmp_path)
+    spec = tmp_path / "bad.yaml"
+    spec.write_text(
+        "date: '2026-12-28'\n"
+        "target_dates: ['2026-12-28']\n"
+        "production:\n"
+        "- assembly: Bibimbap\n"
+        "  quantity: 1\n"
+        "- assembly: Bulgogi\n"
+        "  quantity: 2\n"
+    )
+    result = CliRunner().invoke(app, ["plan", str(spec), recipe_path])
+    assert result.exit_code == 1, result.output
+    assert "Bibimbap" in result.output
+
+
+def test_plan_excludes_water_from_list(tmp_path) -> None:
+    """Water is kitchen-stocked, not a purchase line."""
+    recipe_path = _write_plan_recipe(tmp_path)
+    spec = tmp_path / "run.yaml"
+    spec.write_text(
+        "date: '2026-12-28'\n"
+        "target_dates: ['2026-12-28']\n"
+        "production:\n"
+        "- assembly: Rice Bowl\n"
+        "  quantity: 1\n"
+    )
+    result = CliRunner().invoke(app, ["plan", str(spec), recipe_path])
+    assert result.exit_code == 0, result.output
+    assert "Water" not in result.stdout
+    assert "Rice" in result.stdout
+
+
+def test_plan_metric_display_no_quart_for_dry_rice(tmp_path) -> None:
+    """--units metric reads dry rice in g/kg, never quart."""
+    recipe_path = _write_plan_recipe(tmp_path)
+    spec = tmp_path / "run.yaml"
+    spec.write_text(
+        "date: '2026-12-28'\n"
+        "target_dates: ['2026-12-28']\n"
+        "production:\n"
+        "- assembly: Rice Bowl\n"
+        "  quantity: 3\n"
+    )
+    result = CliRunner().invoke(
+        app, ["plan", str(spec), recipe_path, "--units", "metric"]
+    )
+    assert result.exit_code == 0, result.output
+    assert "quart" not in result.stdout
+    rice_lines = [
+        ln for ln in result.stdout.splitlines() if "Rice" in ln and ln.startswith("-")
+    ]
+    assert rice_lines, result.stdout
+    assert " g" in rice_lines[0] or " kg" in rice_lines[0]
+
+
+def test_plan_json_round_trip(tmp_path) -> None:
+    """--format json serializes the runs and the consolidated list."""
+    recipe_path = _write_plan_recipe(tmp_path)
+    spec = tmp_path / "runs.json"
+    spec.write_text(
+        json.dumps([
+            {
+                "date": "2026-12-28",
+                "target_dates": ["2026-12-28", "2026-12-29"],
+                "production": [{"assembly": "Rice Bowl", "quantity": 2}],
+            },
+            {
+                "date": "2026-12-30",
+                "target_dates": ["2026-12-30"],
+                "production": [{"assembly": "Rice Bowl", "quantity": 3}],
+            },
+        ])
+    )
+    result = CliRunner().invoke(
+        app, ["plan", str(spec), recipe_path, "--format", "json"]
+    )
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.stdout)
+    assert len(data["runs"]) == 2
+    assert data["runs"][0]["production"][0]["quantity"] == 2
+    assert data["runs"][1]["production"][0]["quantity"] == 3
+    assert data["runs"][1]["target_dates"] == ["2026-12-30"]
+    groups = data["shopping_list"]["groups"]
+    assert groups
+    item_names = {i["name"] for g in groups for i in g["items"]}
+    assert "Rice" in item_names
+    assert "Water" not in item_names
+
+
+def test_plan_unknown_format_exits_2(tmp_path) -> None:
+    recipe_path = _write_plan_recipe(tmp_path)
+    spec = tmp_path / "run.yaml"
+    spec.write_text(
+        "date: '2026-12-28'\n"
+        "target_dates: ['2026-12-28']\n"
+        "production:\n"
+        "- assembly: Rice Bowl\n"
+        "  quantity: 1\n"
+    )
+    result = CliRunner().invoke(
+        app, ["plan", str(spec), recipe_path, "--format", "xml"]
+    )
+    assert result.exit_code == 2
+
+
+def test_plan_recipe_directory_arg(tmp_path) -> None:
+    """Directories of recipe files are collected like files."""
+    recipe_dir = tmp_path / "recipes"
+    recipe_dir.mkdir()
+    (recipe_dir / "rice-bowl.json").write_text(json.dumps(PLAN_RECIPE))
+    spec = tmp_path / "run.yaml"
+    spec.write_text(
+        "date: '2026-12-28'\n"
+        "target_dates: ['2026-12-28']\n"
+        "production:\n"
+        "- assembly: Rice Bowl\n"
+        "  quantity: 1\n"
+    )
+    result = CliRunner().invoke(app, ["plan", str(spec), str(recipe_dir)])
+    assert result.exit_code == 0, result.output
+    assert "Rice Bowl" in result.stdout

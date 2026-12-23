@@ -159,6 +159,43 @@ Custom entries extend and override the built-in map. In Python, the
 same knobs are exposed: `normalize_ingredient_name(name, aliases)`,
 `variant_key(material, aliases)`, and `load_aliases(path)`.
 
+### `plan`: aggregate production runs into a week plan (deterministic, no LLM, no network)
+
+`shop` answers "what do I buy for these recipes"; `plan` answers "what do I
+buy for this schedule". The spec is a JSON or YAML file with one ProductionRun
+document, or a list of them:
+
+```yaml
+# week-runs.yaml — one run per cook night
+- date: "2026-12-28"
+  target_dates: ["2026-12-28", "2026-12-29"]
+  production:
+  - assembly: Bulgogi      # matches the recipe's name
+    quantity: 2
+- date: "2026-12-30"
+  target_dates: ["2026-12-30"]
+  production:
+  - assembly: Bibimbap
+    quantity: 1
+```
+
+```bash
+wright-core plan week-runs.yaml recipes/        # recipe files or a directory
+wright-core plan week-runs.yaml recipes/ --units metric
+wright-core plan week-runs.yaml recipes/ --format json   # runs + list, stdout
+```
+
+Multiple runs are merged (`ProductionRun.__add__`), so shared assemblies
+accumulate into one grocery line. The plan document goes to stdout by default
+(`--format md`): a per-run table (date, assembly, quantity, target dates), then
+the grouped shopping list with store-section headings. This is a deliberate
+split from `shop`, whose human list goes to stderr — plan's product IS the
+plan, a planning artifact meant for files, diffs, and machine comparison.
+Kitchen-stocked items (tap water) are excluded, and a production item naming
+an assembly that is not among the provided recipes exits 1 and lists the
+missing names. Flags mirror `shop`: `--units us|metric`, `--aliases FILE`,
+`--format md|json|yaml`.
+
 ### The seam is the point
 
 ```bash

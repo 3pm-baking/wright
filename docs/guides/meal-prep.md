@@ -278,3 +278,36 @@ schedule dict                 recipes dict
 
 No new framework.  `plan_week()` is ~80 lines of pure composition on top of wright.
 Copy it, tweak it, make it yours.
+
+## The grocery list only? Use the CLI
+
+If you want the consolidated grocery list without the macro machinery, skip
+the script and use `wright-core plan`. It models the same shape — one
+ProductionRun per cook night, merged, one shopping list — straight from a
+spec file:
+
+```yaml
+# week-runs.yaml
+- date: "2026-12-28"           # Sunday batch session
+  target_dates: ["2026-12-28", "2026-12-30"]
+  production:
+  - assembly: "Grilled Lemon Chicken"
+    quantity: 3
+  - assembly: "Overnight Oats"
+    quantity: 3
+- date: "2026-12-30"
+  target_dates: ["2026-12-30", "2027-01-01"]
+  production:
+  - assembly: "Quinoa Power Bowl"
+    quantity: 2
+```
+
+```bash
+wright-core plan week-runs.yaml recipes/            # plan doc on stdout
+wright-core plan week-runs.yaml recipes/ --format json   # for further chaining
+```
+
+Assemblies are matched by recipe name, multiple runs merge into one list, and
+the plan document (per-run table + grouped list) lands on stdout. Reach for
+`plan_week()` when you also want daily macros; reach for `plan` when the
+schedule file is the source of truth.
