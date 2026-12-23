@@ -148,6 +148,14 @@ class TestNormalizeVolumeForGrocery:
         qty, unit = normalize_volume_us(500, "g")
         assert unit == "g"
 
+    def test_weight_passthrough_never_pint(self):
+        """Regression pin for the published 0.3.0 pint bug (7 oz → 7 pint):
+        weight units must pass through the US display normalizer untouched."""
+        qty, unit = normalize_volume_us(7, "oz")
+        assert unit == "oz"
+        assert qty == 7
+        assert "pint" not in unit
+
     def test_tbsp_small_amount(self):
         qty, unit = normalize_volume_us(3, "tbsp")
         assert unit in ("tbsp", "ml")
@@ -178,6 +186,10 @@ class TestNormalizeMetric:
             (500, "g", 500.0, "g"),
             (999, "g", 999.0, "g"),
             (0.3, "kg", 300.0, "g"),
+            # Regression pin for the published 0.3.0 pint bug: weight-unit
+            # inputs must convert to grams, never to pint.
+            (7, "oz", 198.4, "g"),
+            (200, "g", 200.0, "g"),
             # Pass-through (non-volume, non-weight)
             (10, "each", 10, "each"),
             (3, "box", 3, "box"),
@@ -221,6 +233,40 @@ class TestGenerateShoppingList:
         )
         with pytest.raises(KeyError):
             generate_shopping_list(session, sample_recipes)
+
+    def test_weight_units_never_pint(self):
+        """Regression pin for the published 0.3.0 pint bug: a shopping list
+        generated from weight-unit ingredients must never emit "pint"."""
+        recipes = [
+            Recipe(
+                name="Salad",
+                components=[
+                    RecipeComponent(
+                        name="Base",
+                        ingredients=[
+                            Ingredient(name="Cherry Tomatoes", quantity=7, unit="oz"),
+                            Ingredient(name="Sugar", quantity=200, unit="g"),
+                        ],
+                    )
+                ],
+                prep_time=5,
+                cook_time=0,
+                servings=1,
+            ),
+        ]
+        session = ProductionRun(
+            date=date(2026, 6, 1),
+            production=[ProductionItem(assembly="Salad", quantity=1)],
+            target_dates=[date(2026, 6, 2)],
+        )
+        result = generate_shopping_list(session, recipes)
+        units = [item.unit for item in result.all_items]
+        assert units  # sanity: items were produced
+        assert not any("pint" in u for u in units)
+        tomatoes = next(i for i in result.all_items if i.name == "Cherry Tomatoes")
+        assert tomatoes.unit == "oz"
+        sugar = next(i for i in result.all_items if i.name == "Sugar")
+        assert sugar.unit == "g"
 
     def test_scaled_production(self, sample_recipes):
         session = ProductionRun(
