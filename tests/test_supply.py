@@ -59,22 +59,18 @@ class TestStockInit:
         assert not s
 
     def test_from_items(self):
-        s = Stock(
-            [
-                SupplyItem(name="Flour", quantity=500, unit="g"),
-                SupplyItem(name="Sugar", quantity=200, unit="g"),
-            ]
-        )
+        s = Stock([
+            SupplyItem(name="Flour", quantity=500, unit="g"),
+            SupplyItem(name="Sugar", quantity=200, unit="g"),
+        ])
         assert len(s) == 2
         assert s["Flour"].quantity == 500
 
     def test_merges_same_name(self):
-        s = Stock(
-            [
-                SupplyItem(name="Flour", quantity=500, unit="g"),
-                SupplyItem(name="Flour", quantity=300, unit="g"),
-            ]
-        )
+        s = Stock([
+            SupplyItem(name="Flour", quantity=500, unit="g"),
+            SupplyItem(name="Flour", quantity=300, unit="g"),
+        ])
         assert len(s) == 1
         assert s["Flour"].quantity == 800
 
@@ -107,47 +103,41 @@ class TestStockAdd:
         assert s2["Flour"].quantity == 1500
 
     def test_add_merges_tags(self):
-        s = Stock(
-            [SupplyItem(name="Butter", quantity=200, unit="g", tags=["unsalted"])]
-        )
+        s = Stock([
+            SupplyItem(name="Butter", quantity=200, unit="g", tags=["unsalted"])
+        ])
         s2 = s.add([SupplyItem(name="Butter", quantity=100, unit="g")])
         assert s2["Butter"].tags == ["unsalted"]
 
     def test_add_preserves_numeric_attrs(self):
-        s = Stock(
-            [
-                SupplyItem(
-                    name="Chicken",
-                    quantity=500,
-                    unit="g",
-                    numeric_attrs={"protein_g": 62.0},
-                )
-            ]
-        )
+        s = Stock([
+            SupplyItem(
+                name="Chicken",
+                quantity=500,
+                unit="g",
+                numeric_attrs={"protein_g": 62.0},
+            )
+        ])
         s2 = s.add([SupplyItem(name="Chicken", quantity=300, unit="g")])
         assert s2["Chicken"].numeric_attrs == {"protein_g": 62.0}
 
     def test_add_merges_numeric_attrs(self):
-        s = Stock(
-            [
-                SupplyItem(
-                    name="Chicken",
-                    quantity=500,
-                    unit="g",
-                    numeric_attrs={"shelf_life_days": 7},
-                )
-            ]
-        )
-        s2 = s.add(
-            [
-                SupplyItem(
-                    name="Chicken",
-                    quantity=300,
-                    unit="g",
-                    numeric_attrs={"shelf_life_days": 5},
-                )
-            ]
-        )
+        s = Stock([
+            SupplyItem(
+                name="Chicken",
+                quantity=500,
+                unit="g",
+                numeric_attrs={"shelf_life_days": 7},
+            )
+        ])
+        s2 = s.add([
+            SupplyItem(
+                name="Chicken",
+                quantity=300,
+                unit="g",
+                numeric_attrs={"shelf_life_days": 5},
+            )
+        ])
         # _sum_quantities: last writer wins on conflict
         assert s2["Chicken"].numeric_attrs["shelf_life_days"] == 5
 
@@ -214,19 +204,15 @@ class TestStockUse:
         assert len(deficit) == 0
 
     def test_multiple_items(self):
-        s = Stock(
-            [
-                SupplyItem(name="Flour", quantity=1000, unit="g"),
-                SupplyItem(name="Sugar", quantity=100, unit="g"),
-            ]
-        )
-        s2, deficit = s.use(
-            [
-                SupplyItem(name="Flour", quantity=500, unit="g"),
-                SupplyItem(name="Sugar", quantity=200, unit="g"),
-                SupplyItem(name="Eggs", quantity=6, unit="each"),
-            ]
-        )
+        s = Stock([
+            SupplyItem(name="Flour", quantity=1000, unit="g"),
+            SupplyItem(name="Sugar", quantity=100, unit="g"),
+        ])
+        s2, deficit = s.use([
+            SupplyItem(name="Flour", quantity=500, unit="g"),
+            SupplyItem(name="Sugar", quantity=200, unit="g"),
+            SupplyItem(name="Eggs", quantity=6, unit="each"),
+        ])
         names = {r.name for r in deficit}
         assert names == {"Sugar", "Eggs"}
         sugar = next(r for r in deficit if r.name == "Sugar")
@@ -241,53 +227,45 @@ class TestStockUse:
 
     def test_use_preserves_numeric_attrs_on_deficit(self):
         s = Stock([])
-        s2, deficit = s.use(
-            [
-                SupplyItem(
-                    name="Chicken",
-                    quantity=500,
-                    unit="g",
-                    numeric_attrs={"protein_g": 62.0},
-                )
-            ]
-        )
+        s2, deficit = s.use([
+            SupplyItem(
+                name="Chicken",
+                quantity=500,
+                unit="g",
+                numeric_attrs={"protein_g": 62.0},
+            )
+        ])
         assert deficit[0].numeric_attrs == {"protein_g": 62.0}
 
     def test_use_preserves_numeric_attrs_on_partial_deficit(self):
-        s = Stock(
-            [
-                SupplyItem(
-                    name="Chicken",
-                    quantity=200,
-                    unit="g",
-                    numeric_attrs={"protein_g": 62.0},
-                )
-            ]
-        )
-        s2, deficit = s.use(
-            [
-                SupplyItem(
-                    name="Chicken",
-                    quantity=500,
-                    unit="g",
-                    numeric_attrs={"protein_g": 155.0},
-                )
-            ]
-        )
+        s = Stock([
+            SupplyItem(
+                name="Chicken",
+                quantity=200,
+                unit="g",
+                numeric_attrs={"protein_g": 62.0},
+            )
+        ])
+        s2, deficit = s.use([
+            SupplyItem(
+                name="Chicken",
+                quantity=500,
+                unit="g",
+                numeric_attrs={"protein_g": 155.0},
+            )
+        ])
         assert deficit[0].numeric_attrs == {"protein_g": 155.0}
         assert deficit[0].quantity == 300
 
     def test_use_preserves_numeric_attrs_after_full_use(self):
-        s = Stock(
-            [
-                SupplyItem(
-                    name="Chicken",
-                    quantity=500,
-                    unit="g",
-                    numeric_attrs={"protein_g": 62.0},
-                )
-            ]
-        )
+        s = Stock([
+            SupplyItem(
+                name="Chicken",
+                quantity=500,
+                unit="g",
+                numeric_attrs={"protein_g": 62.0},
+            )
+        ])
         s2, deficit = s.use([SupplyItem(name="Chicken", quantity=300, unit="g")])
         assert len(deficit) == 0
         assert s2["Chicken"].numeric_attrs == {"protein_g": 62.0}
@@ -321,16 +299,14 @@ class TestStockRemove:
         assert "Flour" not in s2
 
     def test_remove_preserves_numeric_attrs(self):
-        s = Stock(
-            [
-                SupplyItem(
-                    name="Chicken",
-                    quantity=500,
-                    unit="g",
-                    numeric_attrs={"protein_g": 62.0},
-                )
-            ]
-        )
+        s = Stock([
+            SupplyItem(
+                name="Chicken",
+                quantity=500,
+                unit="g",
+                numeric_attrs={"protein_g": 62.0},
+            )
+        ])
         s2 = s.remove([SupplyItem(name="Chicken", quantity=200, unit="g")])
         assert s2["Chicken"].numeric_attrs == {"protein_g": 62.0}
 
@@ -367,12 +343,10 @@ class TestStockYAML:
         assert "Flour" in s
 
     def test_to_yaml(self, tmp_path: Path):
-        s = Stock(
-            [
-                SupplyItem(name="Flour", quantity=500, unit="g"),
-                SupplyItem(name="Sugar", quantity=200, unit="g"),
-            ]
-        )
+        s = Stock([
+            SupplyItem(name="Flour", quantity=500, unit="g"),
+            SupplyItem(name="Sugar", quantity=200, unit="g"),
+        ])
         path = tmp_path / "out.yaml"
         s.to_yaml(path)
         s2 = Stock.from_yaml(path)
@@ -387,16 +361,14 @@ class TestStockYAML:
         assert s == s2
 
     def test_roundtrip_with_numeric_attrs(self, tmp_path: Path):
-        s = Stock(
-            [
-                SupplyItem(
-                    name="Chicken",
-                    quantity=500,
-                    unit="g",
-                    numeric_attrs={"protein_g": 62.0, "kcal": 165.0},
-                )
-            ]
-        )
+        s = Stock([
+            SupplyItem(
+                name="Chicken",
+                quantity=500,
+                unit="g",
+                numeric_attrs={"protein_g": 62.0, "kcal": 165.0},
+            )
+        ])
         path = tmp_path / "roundtrip-attrs.yaml"
         s.to_yaml(path)
         s2 = Stock.from_yaml(path)

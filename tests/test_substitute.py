@@ -128,12 +128,10 @@ class TestSwapForms:
         ]
 
     def test_multi_rename_dict(self, assembly: Assembly) -> None:
-        result = assembly.swap(
-            {
-                "Wheat Flour": "Almond Flour",
-                "Butter": "Vegan Butter",
-            }
-        )
+        result = assembly.swap({
+            "Wheat Flour": "Almond Flour",
+            "Butter": "Vegan Butter",
+        })
         names = {m.name for comp in result.components for m in comp.materials}
         assert names == {"Almond Flour", "Vegan Butter"}
 
@@ -151,18 +149,16 @@ class TestSwapForms:
         )
 
     def test_substitution_list(self, assembly: Assembly) -> None:
-        result = assembly.swap(
-            [
-                Substitution(
-                    from_name="Wheat Flour",
-                    replacements=[Replacement(name="Almond Flour")],
-                ),
-                Substitution(
-                    from_name="Butter",
-                    replacements=[Replacement(name="Vegan Butter")],
-                ),
-            ]
-        )
+        result = assembly.swap([
+            Substitution(
+                from_name="Wheat Flour",
+                replacements=[Replacement(name="Almond Flour")],
+            ),
+            Substitution(
+                from_name="Butter",
+                replacements=[Replacement(name="Vegan Butter")],
+            ),
+        ])
         names = {m.name for comp in result.components for m in comp.materials}
         assert names == {"Almond Flour", "Vegan Butter"}
 
@@ -239,31 +235,27 @@ class TestMatching:
         assert ("Frame", "Wheat Flour", 100.0) in material_pairs(result)
 
     def test_first_rule_wins_on_duplicate_from_name(self, assembly: Assembly) -> None:
-        result = assembly.swap(
-            [
-                Substitution(
-                    from_name="Wheat Flour", replacements=[Replacement(name="First")]
-                ),
-                Substitution(
-                    from_name="Wheat Flour", replacements=[Replacement(name="Second")]
-                ),
-            ]
-        )
+        result = assembly.swap([
+            Substitution(
+                from_name="Wheat Flour", replacements=[Replacement(name="First")]
+            ),
+            Substitution(
+                from_name="Wheat Flour", replacements=[Replacement(name="Second")]
+            ),
+        ])
         names = {m.name for comp in result.components for m in comp.materials}
         assert "First" in names
         assert "Second" not in names
 
     def test_replacement_names_not_rematched(self, assembly: Assembly) -> None:
-        result = assembly.swap(
-            [
-                Substitution(
-                    from_name="Wheat Flour", replacements=[Replacement(name="Butter")]
-                ),
-                Substitution(
-                    from_name="Butter", replacements=[Replacement(name="Margarine")]
-                ),
-            ]
-        )
+        result = assembly.swap([
+            Substitution(
+                from_name="Wheat Flour", replacements=[Replacement(name="Butter")]
+            ),
+            Substitution(
+                from_name="Butter", replacements=[Replacement(name="Margarine")]
+            ),
+        ])
         # Original Butter (50 g) became Margarine; the NEW Butter (from
         # Wheat Flour, 100 g) is NOT re-matched by the second rule.
         frame = {m.name: m.quantity for m in result.components[0].materials}
