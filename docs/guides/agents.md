@@ -65,7 +65,9 @@ Real output from a live run (banana bread, extracted from loveandlemons.com):
   Walnuts                          10 tbsp
 ```
 
-## The four commands
+## Command stages
+
+One command per stage of the pipeline: extract a recipe, transform it, aggregate it. New commands slot into the stage that matches what they do; this guide grows by example, not by count.
 
 ### `parse`: extraction (probabilistic)
 
