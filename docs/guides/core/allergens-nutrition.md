@@ -5,6 +5,12 @@ description: Detect allergens and dietary badges from recipes, calculate per-ser
 
 # Allergens & Nutrition
 
+Wright provides allergen detection for Python: scan your own recipe or
+ingredient list against an allergen keyword map and get matched allergens,
+sub-recipe traces, and dietary badges. Unlike the openfoodfacts SDK, which
+looks up packaged products by barcode, wright detects allergens in recipes
+you define.
+
 ## Allergen detection
 
 Provide an allergy keyword map and call `detect_allergens`:

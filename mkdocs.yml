@@ -43,6 +43,8 @@ plugins:
           - guides/core/allergens-nutrition.md
         Guides:
           - guides/agents.md
+          - guides/recipe-scaling.md
+          - guides/bom-cost.md
           - guides/meal-prep.md
           - guides/restaurant.md
           - guides/domains.md
@@ -62,6 +64,8 @@ nav:
       - Allergens & Nutrition: guides/core/allergens-nutrition.md
   - Guides:
       - Agents & Automation: guides/agents.md
+      - Recipe Scaling: guides/recipe-scaling.md
+      - BOM Cost: guides/bom-cost.md
       - Meal Prep: guides/meal-prep.md
       - Food Service: guides/restaurant.md
       - Beyond Food: guides/domains.md
