@@ -1,5 +1,13 @@
 name: Publish to PyPI
 
+# One-time setup (PyPI admin, "Publishing" -> "Add a new pending publisher"):
+# owner=3pm-baking, repository=wright, workflow=.github/workflows/publish.yml,
+# environment= (leave blank) — uv publish authenticates via OIDC trusted
+# publishing (no token needed); the id-token permission below is required.
+# After that, publishing is: create tag vX.Y.Z -> create the GitHub release.
+# The verify step fails the run if the built artifact version does not equal
+# the released tag, preventing artifact/tag drift.
+
 on:
   release:
     types: [published]
@@ -21,6 +29,34 @@ jobs:
 
       - name: Build
         run: uv build
+
+      - name: Verify artifact version matches tag
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != refs/tags/* ]]; then
+            echo "Not a tag ref (GITHUB_REF=$GITHUB_REF); skipping verification."
+            exit 0
+          fi
+          expected="${GITHUB_REF_NAME#v}"
+          if [ -z "$expected" ]; then
+            echo "::error::Could not derive version from tag (GITHUB_REF_NAME=$GITHUB_REF_NAME)."
+            exit 1
+          fi
+          ok=0
+          count=0
+          for f in dist/*; do
+            count=$((count + 1))
+            case "$(basename "$f")" in
+              wright_core-"$expected".*|wright_core-"$expected"-*) ok=$((ok + 1)) ;;
+              *) echo "::error::Artifact '$f' does not match tag version $expected" ;;
+            esac
+          done
+          if [ "$ok" -ne "$count" ]; then
+            echo "::error::dist/ artifacts do not all match tag version $expected."
+            ls -1 dist/
+            exit 1
+          fi
+          echo "Verified $count artifacts match tag version $expected."
 
       - name: Publish
         run: uv publish

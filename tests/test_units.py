@@ -61,5 +61,11 @@ class TestAreCompatible:
         assert are_compatible("g", "ml") is False
         assert are_compatible("each", "g") is False
 
+    def test_weight_not_compatible_with_pint(self):
+        """Regression pin: published wright-core 0.3.0 treated weight units as
+        pint-compatible, turning 7 oz into 7 pint in shopping lists."""
+        assert are_compatible("oz", "pint") is False
+        assert are_compatible("g", "pint") is False
+
     def test_same_unit(self):
         assert are_compatible("g", "g") is True

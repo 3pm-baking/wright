@@ -52,7 +52,11 @@ DEFAULT_MODELS = {
 ENV_VARS: dict[str, list[str]] = {
     "openai": ["OPENAI_API_KEY"],
     "anthropic": ["ANTHROPIC_API_KEY"],
-    "gemini": ["GEMINI_API_KEY", "GOOGLE_API_KEY"],
+    "gemini": [
+        "GEMINI_API_KEY",
+        "GOOGLE_API_KEY",
+        "GOOGLE_GENERATIVE_AI_API_KEY",
+    ],
 }
 
 SDK_PACKAGES = {
@@ -122,12 +126,15 @@ def resolve_provider(
     provider: str | None,
     key: str | None,
     model: str | None = None,
+    base_url: str | None = None,
 ) -> tuple[str, Provider]:
     """Detect the provider, resolve its key, and build the Provider.
 
     Resolution order for the provider: explicit --provider, then key
     prefix, then environment.  Resolution order for the key: explicit
-    --key, then the provider's env vars.
+    --key, then the provider's env vars.  ``base_url`` points the
+    client at an OpenAI-compatible proxy; omitted means the provider's
+    default endpoint.
     """
     name = provider or detect_provider(key)
     if name not in ENV_VARS:
@@ -144,15 +151,20 @@ def resolve_provider(
         raise ProviderError(
             f"No API key for provider {name!r}. Pass --key or set {env_list}."
         )
-    return name, make_provider(name, resolved_key, model)
+    return name, make_provider(name, resolved_key, model, base_url)
 
 
 def make_provider(
     provider: str,
     key: str,
     model: str | None = None,
+    base_url: str | None = None,
 ) -> Provider:
     """Build a Provider, importing the SDK lazily.
+
+    ``base_url`` points the client at an OpenAI-compatible proxy
+    (OpenRouter, Ollama, ...).  When omitted, gemini keeps its default
+    ``GEMINI_BASE_URL`` and openai uses the SDK default.
 
     Raises ProviderError with an actionable hint if the SDK is missing.
     """
@@ -167,7 +179,9 @@ def make_provider(
             ) from exc
         kwargs: dict = {"api_key": key}
         if provider == "gemini":
-            kwargs["base_url"] = GEMINI_BASE_URL
+            kwargs["base_url"] = base_url or GEMINI_BASE_URL
+        elif base_url:
+            kwargs["base_url"] = base_url
         client = openai.OpenAI(**kwargs)
 
         class _OpenAI:

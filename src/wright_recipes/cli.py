@@ -198,14 +198,25 @@ def _build_plan(
     )
 
 
+KITCHEN_ITEMS = frozenset({"water", "tap water"})
+
+
 def _print_list(shopping) -> None:
-    """Human-readable grouped shopping list, on stderr."""
+    """Human-readable grouped shopping list, on stderr.
+
+    Kitchen-stocked items (tap water) are excluded from the list.  When
+    stdout is redirected (the usual piping/capture case), one note line
+    on stderr points at ``--format json/yaml`` for stdout output.
+    """
     grouped = group_shopping_items(
         shopping.all_items,
+        kitchen_items=KITCHEN_ITEMS,
         category_rules=DEFAULT_CATEGORY_RULES,
     )
     width = 62
     divider = "-" * width
+    if not sys.stdout.isatty():
+        _err("note: the list goes to stderr; use --format json/yaml for stdout output")
     _err("")
     _err("Shopping List".center(width))
     _err(divider)
@@ -231,7 +242,8 @@ def parse(
         None,
         "--key",
         help=(
-            "API key. Defaults to OPENAI_API_KEY / ANTHROPIC_API_KEY / GEMINI_API_KEY."
+            "API key. Defaults to OPENAI_API_KEY / ANTHROPIC_API_KEY / "
+            "GEMINI_API_KEY / GOOGLE_GENERATIVE_AI_API_KEY."
         ),
     ),
     provider: str | None = typer.Option(
@@ -243,6 +255,14 @@ def parse(
         None,
         "--model",
         help="Model name. Defaults to a cheap extraction model per provider.",
+    ),
+    base_url: str | None = typer.Option(
+        None,
+        "--base-url",
+        help=(
+            "API base URL for OpenAI-compatible proxies (OpenRouter, "
+            "Ollama, LM Studio). Use with --provider openai and --model."
+        ),
     ),
     output_format: str = typer.Option(
         "json",
@@ -273,7 +293,7 @@ def parse(
     to review and tweak first.
     """
     try:
-        _, llm = resolve_provider(provider, key, model)
+        _, llm = resolve_provider(provider, key, model, base_url)
     except ProviderError as exc:
         _err(f"Error: {exc}")
         raise typer.Exit(1) from exc

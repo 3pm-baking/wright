@@ -71,7 +71,9 @@ uvx --with openai wright-core parse URL | uvx wright-core shop --format json
 ```
 
 Supported providers: OpenAI, Anthropic, Gemini (via its OpenAI-compatible
-endpoint). Pages with schema.org JSON-LD get authoritative structured input
+endpoint). Any OpenAI-compatible endpoint works too: add
+`--base-url https://openrouter.ai/api/v1 --provider openai --model <model>`
+for OpenRouter, OpenCode, LM Studio, or Ollama. Pages with schema.org JSON-LD get authoritative structured input
 automatically. See the [agents guide](https://wright.germanbakingasheville.com/guides/agents/)
 for the full pipeline, the comparison with other tools, and how to call it
 from an agent.
@@ -407,6 +409,24 @@ The same ``calculate_ingredient_cost()`` and ``Stock`` work across all domains.
 ## Requirements
 
 Python 3.11+. Dependencies: `pydantic>=2.8.2`, `pint>=0.25`, `pyyaml>=6.0.3`.
+
+## Releasing a new version
+
+Merge PRs to `main` → set `version` in `pyproject.toml` → tag → publish.
+
+1. Merge PRs to `main` and confirm CI is green.
+2. Set `project.version` in `pyproject.toml` to the version you intend to ship.
+3. Tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+4. Create the GitHub release for that tag. The
+   [Publish to PyPI workflow](.github/workflows/publish.yml) builds the sdist
+   and wheel, verifies the artifact version matches the released tag (it fails
+   otherwise), and publishes to PyPI via OIDC trusted publishing.
+5. Verify: `pip index versions wright-core` (or the PyPI project page) shows the
+   new version, and `pip download wright-core==X.Y.Z --no-deps -d /tmp/dist`
+   pulls the fresh artifact.
+
+Publishing requires a one-time trusted-publisher entry on the PyPI project
+(owner `3pm-baking`, repository `wright`, workflow `publish.yml`).
 
 ## License
 

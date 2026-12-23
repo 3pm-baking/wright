@@ -81,6 +81,7 @@ uvx --with openai wright-core parse URL --format yaml                     # or Y
 | `--key` | API key. Defaults to `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` (or `GOOGLE_API_KEY`). |
 | `--provider` | `openai`, `anthropic`, or `gemini`. Auto-detected from the key prefix (`sk-`, `sk-ant-`, `AIza`) or environment. |
 | `--model` | Model name. Defaults to a cheap extraction model per provider. |
+| `--base-url` | API base URL for OpenAI-compatible proxies (OpenRouter, Ollama, LM Studio). Use with `--provider openai` and `--model`. |
 | `--context` | Extra instructions appended to the prompt (dietary preferences, substitutions). |
 | `--user-agent` | Override the fetch User-Agent if a site blocks the default. |
 

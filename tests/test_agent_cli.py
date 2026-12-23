@@ -154,10 +154,12 @@ def test_native_parse_used_when_available() -> None:
 def test_native_parse_retries_on_exception() -> None:
     from wright import Recipe
 
-    provider = NativeParseProvider([
-        ValueError("schema violation"),
-        Recipe.model_validate(VALID_RECIPE),
-    ])
+    provider = NativeParseProvider(
+        [
+            ValueError("schema violation"),
+            Recipe.model_validate(VALID_RECIPE),
+        ]
+    )
     recipe = extract_recipe("page text", provider)
     assert recipe.name == "Test Cake"
     assert len(provider.prompts) == 2
@@ -362,6 +364,7 @@ def test_detect_provider_no_key_raises(monkeypatch: pytest.MonkeyPatch) -> None:
         "ANTHROPIC_API_KEY",
         "GEMINI_API_KEY",
         "GOOGLE_API_KEY",
+        "GOOGLE_GENERATIVE_AI_API_KEY",
     ):
         monkeypatch.delenv(env, raising=False)
     with pytest.raises(ProviderError):
@@ -379,6 +382,109 @@ def test_resolve_provider_unknown_name_raises() -> None:
     with pytest.raises(ProviderError) as excinfo:
         resolve_provider("groq", None)
     assert "supported: openai, anthropic, gemini" in str(excinfo.value)
+
+
+# ── provider construction (base_url) ─────────────────────────────────
+
+
+def _fake_openai_module(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
+    """Stub the openai module in sys.modules; return recorded client kwargs."""
+    import sys
+    import types
+
+    calls: list[dict] = []
+    module = types.ModuleType("openai")
+
+    def fake_openai(**kwargs: object) -> object:
+        calls.append(kwargs)
+        return object()
+
+    module.OpenAI = fake_openai
+    monkeypatch.setitem(sys.modules, "openai", module)
+    return calls
+
+
+def test_make_provider_base_url_reaches_openai_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from wright_recipes.providers import make_provider
+
+    calls = _fake_openai_module(monkeypatch)
+    make_provider("openai", "sk-proxy", base_url="https://openrouter.ai/api/v1")
+    assert calls[0]["base_url"] == "https://openrouter.ai/api/v1"
+
+
+def test_make_provider_openai_omits_base_url_by_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from wright_recipes.providers import make_provider
+
+    calls = _fake_openai_module(monkeypatch)
+    make_provider("openai", "sk-direct")
+    assert "base_url" not in calls[0]
+
+
+def test_make_provider_gemini_keeps_default_base_url(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from wright_recipes.providers import GEMINI_BASE_URL, make_provider
+
+    calls = _fake_openai_module(monkeypatch)
+    make_provider("gemini", "AIza-x")
+    assert calls[0]["base_url"] == GEMINI_BASE_URL
+
+
+def test_make_provider_gemini_base_url_override(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from wright_recipes.providers import make_provider
+
+    calls = _fake_openai_module(monkeypatch)
+    make_provider("gemini", "AIza-x", base_url="https://proxy.example/v1")
+    assert calls[0]["base_url"] == "https://proxy.example/v1"
+
+
+def test_resolve_provider_passes_base_url_to_make_provider(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from wright_recipes.providers import resolve_provider
+
+    calls = _fake_openai_module(monkeypatch)
+    resolve_provider("openai", "sk-proxy", base_url="https://proxy.example/v1")
+    assert calls[0]["base_url"] == "https://proxy.example/v1"
+
+
+def test_cli_parse_passes_base_url_flag(monkeypatch: pytest.MonkeyPatch) -> None:
+    import wright_recipes.cli as cli
+
+    seen: dict = {}
+
+    def fake_resolve(provider, key, model=None, base_url=None):
+        seen["base_url"] = base_url
+        return "openai", FakeProvider([json.dumps(VALID_RECIPE)])
+
+    monkeypatch.setattr(cli, "fetch_html", lambda url, **kw: "<html>page</html>")
+    monkeypatch.setattr(cli, "extract_jsonld_recipe", lambda html: None)
+    monkeypatch.setattr(cli, "resolve_provider", fake_resolve)
+    result = CliRunner().invoke(
+        app, ["parse", "https://example.com/r", "--base-url", "https://proxy/v1"]
+    )
+    assert result.exit_code == 0, result.output
+    assert seen["base_url"] == "https://proxy/v1"
+
+
+def test_detect_provider_google_generative_ai_env(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for env in (
+        "OPENAI_API_KEY",
+        "ANTHROPIC_API_KEY",
+        "GEMINI_API_KEY",
+        "GOOGLE_API_KEY",
+    ):
+        monkeypatch.delenv(env, raising=False)
+    monkeypatch.setenv("GOOGLE_GENERATIVE_AI_API_KEY", "AIza-x")
+    assert detect_provider() == "gemini"
 
 
 def test_check_finish_reason_content_filter() -> None:
@@ -430,35 +536,39 @@ def test_shop_merges_salt_variants(tmp_path) -> None:
     """Two salt variants from different sites become one line."""
     a = tmp_path / "a.json"
     a.write_text(
-        json.dumps({
-            **VALID_RECIPE,
-            "name": "Dish A",
-            "components": [
-                {
-                    "name": "Main",
-                    "ingredients": [
-                        {"name": "Kosher salt", "quantity": 1, "unit": "tsp"},
-                        {"name": "Flour", "quantity": 2, "unit": "cup"},
-                    ],
-                }
-            ],
-        })
+        json.dumps(
+            {
+                **VALID_RECIPE,
+                "name": "Dish A",
+                "components": [
+                    {
+                        "name": "Main",
+                        "ingredients": [
+                            {"name": "Kosher salt", "quantity": 1, "unit": "tsp"},
+                            {"name": "Flour", "quantity": 2, "unit": "cup"},
+                        ],
+                    }
+                ],
+            }
+        )
     )
     b = tmp_path / "b.json"
     b.write_text(
-        json.dumps({
-            **VALID_RECIPE,
-            "name": "Dish B",
-            "components": [
-                {
-                    "name": "Main",
-                    "ingredients": [
-                        {"name": "Table salt", "quantity": 1, "unit": "tsp"},
-                        {"name": "Flour", "quantity": 1, "unit": "cup"},
-                    ],
-                }
-            ],
-        })
+        json.dumps(
+            {
+                **VALID_RECIPE,
+                "name": "Dish B",
+                "components": [
+                    {
+                        "name": "Main",
+                        "ingredients": [
+                            {"name": "Table salt", "quantity": 1, "unit": "tsp"},
+                            {"name": "Flour", "quantity": 1, "unit": "cup"},
+                        ],
+                    }
+                ],
+            }
+        )
     )
     result = CliRunner().invoke(app, ["shop", str(a), str(b)])
     assert result.exit_code == 0, result.output
@@ -475,31 +585,37 @@ def test_shop_merges_salt_variants(tmp_path) -> None:
 def test_shop_keeps_brown_sugar_separate(tmp_path) -> None:
     a = tmp_path / "a.json"
     a.write_text(
-        json.dumps({
-            **VALID_RECIPE,
-            "name": "Dish A",
-            "components": [
-                {
-                    "name": "Main",
-                    "ingredients": [{"name": "Sugar", "quantity": 1, "unit": "cup"}],
-                }
-            ],
-        })
+        json.dumps(
+            {
+                **VALID_RECIPE,
+                "name": "Dish A",
+                "components": [
+                    {
+                        "name": "Main",
+                        "ingredients": [
+                            {"name": "Sugar", "quantity": 1, "unit": "cup"}
+                        ],
+                    }
+                ],
+            }
+        )
     )
     b = tmp_path / "b.json"
     b.write_text(
-        json.dumps({
-            **VALID_RECIPE,
-            "name": "Dish B",
-            "components": [
-                {
-                    "name": "Main",
-                    "ingredients": [
-                        {"name": "Brown sugar", "quantity": 1, "unit": "cup"}
-                    ],
-                }
-            ],
-        })
+        json.dumps(
+            {
+                **VALID_RECIPE,
+                "name": "Dish B",
+                "components": [
+                    {
+                        "name": "Main",
+                        "ingredients": [
+                            {"name": "Brown sugar", "quantity": 1, "unit": "cup"}
+                        ],
+                    }
+                ],
+            }
+        )
     )
     result = CliRunner().invoke(app, ["shop", str(a), str(b)])
     assert result.exit_code == 0, result.output
@@ -559,33 +675,37 @@ def test_shop_custom_aliases_file(tmp_path) -> None:
     alias_file.write_text('"haricot verts": Green Beans\n')
     a = tmp_path / "a.json"
     a.write_text(
-        json.dumps({
-            **VALID_RECIPE,
-            "name": "Dish A",
-            "components": [
-                {
-                    "name": "Main",
-                    "ingredients": [
-                        {"name": "Haricot verts", "quantity": 200, "unit": "g"}
-                    ],
-                }
-            ],
-        })
+        json.dumps(
+            {
+                **VALID_RECIPE,
+                "name": "Dish A",
+                "components": [
+                    {
+                        "name": "Main",
+                        "ingredients": [
+                            {"name": "Haricot verts", "quantity": 200, "unit": "g"}
+                        ],
+                    }
+                ],
+            }
+        )
     )
     b = tmp_path / "b.json"
     b.write_text(
-        json.dumps({
-            **VALID_RECIPE,
-            "name": "Dish B",
-            "components": [
-                {
-                    "name": "Main",
-                    "ingredients": [
-                        {"name": "Green Beans", "quantity": 100, "unit": "g"}
-                    ],
-                }
-            ],
-        })
+        json.dumps(
+            {
+                **VALID_RECIPE,
+                "name": "Dish B",
+                "components": [
+                    {
+                        "name": "Main",
+                        "ingredients": [
+                            {"name": "Green Beans", "quantity": 100, "unit": "g"}
+                        ],
+                    }
+                ],
+            }
+        )
     )
     result = CliRunner().invoke(
         app, ["shop", str(a), str(b), "--aliases", str(alias_file)]
@@ -943,19 +1063,21 @@ def _materials(result) -> list[tuple[str, str, float]]:
 def test_swap_single_component(tmp_path) -> None:
     recipe_file = tmp_path / "recipe.json"
     recipe_file.write_text(
-        json.dumps({
-            "name": "Swap Cake",
-            "components": [
-                {
-                    "name": "Batter",
-                    "ingredients": [
-                        {"name": "Wheat Flour", "quantity": 100, "unit": "g"},
-                        {"name": "Butter", "quantity": 50, "unit": "g"},
-                    ],
-                }
-            ],
-            "servings": 8,
-        })
+        json.dumps(
+            {
+                "name": "Swap Cake",
+                "components": [
+                    {
+                        "name": "Batter",
+                        "ingredients": [
+                            {"name": "Wheat Flour", "quantity": 100, "unit": "g"},
+                            {"name": "Butter", "quantity": 50, "unit": "g"},
+                        ],
+                    }
+                ],
+                "servings": 8,
+            }
+        )
     )
     result = runner.invoke(
         app,
@@ -1169,3 +1291,36 @@ def test_swap_nonpositive_share_exits_2(tmp_path) -> None:
     )
     assert result.exit_code == 2
     assert "--share must be positive" in result.stderr
+
+
+def test_shop_stderr_note_when_stdout_redirected() -> None:
+    """With --format list and stdout captured (not a tty), a one-line
+    stderr note points at --format json/yaml for stdout output."""
+    result = CliRunner().invoke(app, ["shop"], input=json.dumps(VALID_RECIPE))
+    assert result.exit_code == 0, result.output
+    notes = [ln for ln in result.stderr.splitlines() if "--format json" in ln]
+    assert len(notes) == 1, result.stderr
+    assert "Shopping List" in result.stderr
+    assert "Shopping List" not in result.stdout
+
+
+def test_shop_excludes_tap_water_from_list() -> None:
+    """Water / tap water are pantry items, not purchase lines."""
+    recipe = {
+        "name": "Pasta",
+        "components": [
+            {
+                "name": "Main",
+                "ingredients": [
+                    {"name": "Tap Water", "quantity": 2, "unit": "cup"},
+                    {"name": "Water", "quantity": 1, "unit": "cup"},
+                    {"name": "Flour", "quantity": 2, "unit": "cup"},
+                ],
+            }
+        ],
+        "servings": 4,
+    }
+    result = CliRunner().invoke(app, ["shop"], input=json.dumps(recipe))
+    assert result.exit_code == 0, result.output
+    assert "Water" not in result.stderr
+    assert "Flour" in result.stderr
