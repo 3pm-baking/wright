@@ -41,7 +41,7 @@ uvx --with openai wright-core parse URL | uvx wright-core shop --format json
 
 | Command | Stage | Notes |
 |---|---|---|
-| `parse <url>` | extraction (LLM) | `--provider openai\|anthropic\|gemini`, `--key`, `--model`, `--context`, `--format json\|yaml` |
+| `parse <url>` | extraction (LLM) | `--provider openai\|anthropic\|gemini`, `--key`, `--model`, `--base-url`, `--context`, `--format json\|yaml` |
 | `scale` | per-recipe transform | `--servings N`, `--batches N`; recipe in, scaled recipe out |
 | `shop` | planning (deterministic) | files or stdin; `--units us\|metric`, `--format list\|json\|yaml`, `--aliases FILE`. Scaling flags are deprecated — use `scale` before `shop` |
 
@@ -231,7 +231,8 @@ REPL with wright available.
 | "content filter interrupted extraction" | Provider safety filter tripped by the page | Retry once; try `--provider anthropic` |
 | HTTP 404 on parse | Guessed or dead URL | Verify the URL in a browser first |
 | "The 'openai' package is not installed" | SDK missing | Run with `uvx --with openai` (or `--with anthropic`) |
-| "No API key found" | No key in env or `--key` | Set `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` |
+| Same error with `--provider gemini` | gemini rides the OpenAI-compatible endpoint, so it also needs the `openai` SDK | `uvx --with openai`, never `--with google-genai` |
+| "No API key found" | No key in env or `--key` | Set `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY`; `GOOGLE_GENERATIVE_AI_API_KEY` also works for gemini |
 | Same ingredient on multiple lines | Sites name it differently | `--aliases FILE` with variant → canonical mappings |
 | Fractional discrete quantities ("Egg 0.57 each", "0.5 can") | Scaling below the recipe's native yield | Exact scaled math, not a rounding error. Interpret in context: some items split fine (half a can), others do not (a fraction of an egg means "at least one"). Prefer `scale --batches` (whole-recipe multiples) when a recipe does not halve cleanly |
 | Model output fails validation | Prose page, complex quantities | Built-in retry usually handles it; check JSON-LD pages for best results |

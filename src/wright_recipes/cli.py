@@ -233,7 +233,8 @@ def parse(
         None,
         "--key",
         help=(
-            "API key. Defaults to OPENAI_API_KEY / ANTHROPIC_API_KEY / GEMINI_API_KEY."
+            "API key. Defaults to OPENAI_API_KEY / ANTHROPIC_API_KEY / "
+            "GEMINI_API_KEY / GOOGLE_GENERATIVE_AI_API_KEY."
         ),
     ),
     provider: str | None = typer.Option(
@@ -245,6 +246,14 @@ def parse(
         None,
         "--model",
         help="Model name. Defaults to a cheap extraction model per provider.",
+    ),
+    base_url: str | None = typer.Option(
+        None,
+        "--base-url",
+        help=(
+            "API base URL for OpenAI-compatible proxies (OpenRouter, "
+            "Ollama, LM Studio). Use with --provider openai and --model."
+        ),
     ),
     output_format: str = typer.Option(
         "json",
@@ -275,7 +284,7 @@ def parse(
     to review and tweak first.
     """
     try:
-        _, llm = resolve_provider(provider, key, model)
+        _, llm = resolve_provider(provider, key, model, base_url)
     except ProviderError as exc:
         _err(f"Error: {exc}")
         raise typer.Exit(1) from exc
