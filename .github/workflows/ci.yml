@@ -14,10 +14,10 @@ jobs:
         python-version: ["3.11", "3.12", "3.13"]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4.4.0
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v4
+        uses: astral-sh/setup-uv@v4.2.0
 
       - name: Set up Python ${{ matrix.python-version }}
         run: uv python install ${{ matrix.python-version }}
@@ -26,10 +26,14 @@ jobs:
         run: uv sync --group dev
 
       - name: Lint (ruff)
-        run: uv run ruff check .
+        # Pinned: CI format checking is ruff-version-sensitive (--preview
+        # profile especially); a new ruff release must never turn main red
+        # on an unchanged tree. Bump this pin together with the format
+        # commit it requires.
+        run: uvx ruff@0.15.17 check .
 
       - name: Format check (ruff)
-        run: uv run ruff format --check . --preview
+        run: uvx ruff@0.15.17 format --check . --preview
 
       - name: Type check (ty)
         run: uv run ty check src/wright

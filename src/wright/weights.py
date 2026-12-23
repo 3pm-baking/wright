@@ -16,18 +16,16 @@ from __future__ import annotations
 from wright.errors import UnitConversionError
 from wright.models import ConversionData, Material
 
-DISCRETE_UNITS = frozenset(
-    {
-        "each",
-        "ea",
-        "piece",
-        "pieces",
-        "item",
-        "items",
-        "unit",
-        "units",
-    }
-)
+DISCRETE_UNITS = frozenset({
+    "each",
+    "ea",
+    "piece",
+    "pieces",
+    "item",
+    "items",
+    "unit",
+    "units",
+})
 
 _DEFAULT_PINCH_GRAMS = 0.5
 

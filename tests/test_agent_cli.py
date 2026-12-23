@@ -154,12 +154,10 @@ def test_native_parse_used_when_available() -> None:
 def test_native_parse_retries_on_exception() -> None:
     from wright import Recipe
 
-    provider = NativeParseProvider(
-        [
-            ValueError("schema violation"),
-            Recipe.model_validate(VALID_RECIPE),
-        ]
-    )
+    provider = NativeParseProvider([
+        ValueError("schema violation"),
+        Recipe.model_validate(VALID_RECIPE),
+    ])
     recipe = extract_recipe("page text", provider)
     assert recipe.name == "Test Cake"
     assert len(provider.prompts) == 2
@@ -536,39 +534,35 @@ def test_shop_merges_salt_variants(tmp_path) -> None:
     """Two salt variants from different sites become one line."""
     a = tmp_path / "a.json"
     a.write_text(
-        json.dumps(
-            {
-                **VALID_RECIPE,
-                "name": "Dish A",
-                "components": [
-                    {
-                        "name": "Main",
-                        "ingredients": [
-                            {"name": "Kosher salt", "quantity": 1, "unit": "tsp"},
-                            {"name": "Flour", "quantity": 2, "unit": "cup"},
-                        ],
-                    }
-                ],
-            }
-        )
+        json.dumps({
+            **VALID_RECIPE,
+            "name": "Dish A",
+            "components": [
+                {
+                    "name": "Main",
+                    "ingredients": [
+                        {"name": "Kosher salt", "quantity": 1, "unit": "tsp"},
+                        {"name": "Flour", "quantity": 2, "unit": "cup"},
+                    ],
+                }
+            ],
+        })
     )
     b = tmp_path / "b.json"
     b.write_text(
-        json.dumps(
-            {
-                **VALID_RECIPE,
-                "name": "Dish B",
-                "components": [
-                    {
-                        "name": "Main",
-                        "ingredients": [
-                            {"name": "Table salt", "quantity": 1, "unit": "tsp"},
-                            {"name": "Flour", "quantity": 1, "unit": "cup"},
-                        ],
-                    }
-                ],
-            }
-        )
+        json.dumps({
+            **VALID_RECIPE,
+            "name": "Dish B",
+            "components": [
+                {
+                    "name": "Main",
+                    "ingredients": [
+                        {"name": "Table salt", "quantity": 1, "unit": "tsp"},
+                        {"name": "Flour", "quantity": 1, "unit": "cup"},
+                    ],
+                }
+            ],
+        })
     )
     result = CliRunner().invoke(app, ["shop", str(a), str(b)])
     assert result.exit_code == 0, result.output
@@ -585,37 +579,31 @@ def test_shop_merges_salt_variants(tmp_path) -> None:
 def test_shop_keeps_brown_sugar_separate(tmp_path) -> None:
     a = tmp_path / "a.json"
     a.write_text(
-        json.dumps(
-            {
-                **VALID_RECIPE,
-                "name": "Dish A",
-                "components": [
-                    {
-                        "name": "Main",
-                        "ingredients": [
-                            {"name": "Sugar", "quantity": 1, "unit": "cup"}
-                        ],
-                    }
-                ],
-            }
-        )
+        json.dumps({
+            **VALID_RECIPE,
+            "name": "Dish A",
+            "components": [
+                {
+                    "name": "Main",
+                    "ingredients": [{"name": "Sugar", "quantity": 1, "unit": "cup"}],
+                }
+            ],
+        })
     )
     b = tmp_path / "b.json"
     b.write_text(
-        json.dumps(
-            {
-                **VALID_RECIPE,
-                "name": "Dish B",
-                "components": [
-                    {
-                        "name": "Main",
-                        "ingredients": [
-                            {"name": "Brown sugar", "quantity": 1, "unit": "cup"}
-                        ],
-                    }
-                ],
-            }
-        )
+        json.dumps({
+            **VALID_RECIPE,
+            "name": "Dish B",
+            "components": [
+                {
+                    "name": "Main",
+                    "ingredients": [
+                        {"name": "Brown sugar", "quantity": 1, "unit": "cup"}
+                    ],
+                }
+            ],
+        })
     )
     result = CliRunner().invoke(app, ["shop", str(a), str(b)])
     assert result.exit_code == 0, result.output
@@ -675,37 +663,33 @@ def test_shop_custom_aliases_file(tmp_path) -> None:
     alias_file.write_text('"haricot verts": Green Beans\n')
     a = tmp_path / "a.json"
     a.write_text(
-        json.dumps(
-            {
-                **VALID_RECIPE,
-                "name": "Dish A",
-                "components": [
-                    {
-                        "name": "Main",
-                        "ingredients": [
-                            {"name": "Haricot verts", "quantity": 200, "unit": "g"}
-                        ],
-                    }
-                ],
-            }
-        )
+        json.dumps({
+            **VALID_RECIPE,
+            "name": "Dish A",
+            "components": [
+                {
+                    "name": "Main",
+                    "ingredients": [
+                        {"name": "Haricot verts", "quantity": 200, "unit": "g"}
+                    ],
+                }
+            ],
+        })
     )
     b = tmp_path / "b.json"
     b.write_text(
-        json.dumps(
-            {
-                **VALID_RECIPE,
-                "name": "Dish B",
-                "components": [
-                    {
-                        "name": "Main",
-                        "ingredients": [
-                            {"name": "Green Beans", "quantity": 100, "unit": "g"}
-                        ],
-                    }
-                ],
-            }
-        )
+        json.dumps({
+            **VALID_RECIPE,
+            "name": "Dish B",
+            "components": [
+                {
+                    "name": "Main",
+                    "ingredients": [
+                        {"name": "Green Beans", "quantity": 100, "unit": "g"}
+                    ],
+                }
+            ],
+        })
     )
     result = CliRunner().invoke(
         app, ["shop", str(a), str(b), "--aliases", str(alias_file)]
@@ -1063,21 +1047,19 @@ def _materials(result) -> list[tuple[str, str, float]]:
 def test_swap_single_component(tmp_path) -> None:
     recipe_file = tmp_path / "recipe.json"
     recipe_file.write_text(
-        json.dumps(
-            {
-                "name": "Swap Cake",
-                "components": [
-                    {
-                        "name": "Batter",
-                        "ingredients": [
-                            {"name": "Wheat Flour", "quantity": 100, "unit": "g"},
-                            {"name": "Butter", "quantity": 50, "unit": "g"},
-                        ],
-                    }
-                ],
-                "servings": 8,
-            }
-        )
+        json.dumps({
+            "name": "Swap Cake",
+            "components": [
+                {
+                    "name": "Batter",
+                    "ingredients": [
+                        {"name": "Wheat Flour", "quantity": 100, "unit": "g"},
+                        {"name": "Butter", "quantity": 50, "unit": "g"},
+                    ],
+                }
+            ],
+            "servings": 8,
+        })
     )
     result = runner.invoke(
         app,
