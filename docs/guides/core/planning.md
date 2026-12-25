@@ -1,9 +1,14 @@
 ---
-title: Matching & Planning
-description: Match ingredients to purchases, generate consolidated shopping lists, enrich with costs, analyze menus, and categorize items by store aisle or kitchen station.
+title: Production Planning & Consolidated Shopping Lists
+description: Plan a production run, generate one consolidated shopping list, match ingredients to purchases, enrich the list with costs, and categorize items by store aisle or kitchen station.
 ---
 
-# Matching & Planning
+# Production planning & consolidated shopping lists
+
+wright turns a production run (what to make, how many) into one consolidated
+shopping list: ingredients aggregated across every recipe, normalized to
+compatible units, matched against your purchase records, and enriched with
+costs.
 
 ## Matching ingredients to purchases
 

@@ -1,11 +1,12 @@
 ---
 title: Getting Started
-description: Install wright with pip and go from zero to a costed, allergen-labeled production plan in three minutes.
+description: Install wright with pip and go from zero to a costed, allergen-labeled production plan with one consolidated shopping list in three minutes.
 ---
 
 # Getting Started
 
-Three minutes to go from zero to a costed, allergen-labeled production plan.
+Three minutes to go from zero to a costed, allergen-labeled production plan
+with one consolidated shopping list.
 
 ```
 pip install wright-core

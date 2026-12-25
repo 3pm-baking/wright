@@ -1,6 +1,6 @@
 ---
 title: wright
-description: Multi-domain Python library for bill-of-materials planning, recipe costing, shopping list generation, unit conversion, allergen detection, and nutrition analysis. Works for food, construction, brewing, and manufacturing.
+description: "Python library for production planning and consolidated shopping lists: scale a recipe or bill of materials, cost every item, and generate one shopping list with prices, allergens, and nutrition. Works for food, construction, brewing, and manufacturing."
 ---
 
 > **wright** /rīt/ — *noun*: a maker or builder. From Old English *wyrhta* (worker), as in *shipwright*, *wheelwright*, *playwright*. Here: a wright for your recipes, assemblies, and bills of materials.
@@ -19,8 +19,9 @@ description: Multi-domain Python library for bill-of-materials planning, recipe 
     npx skills add 3pm-baking/wright
     ```
 
-Pure Python library for production planning, cost calculation, shopping list
-generation, allergen detection, nutrition analysis, and supply tracking.
+Pure Python library for production planning and consolidated shopping lists:
+scale a recipe or bill of materials, cost every item, and generate one
+consolidated shopping list with prices, allergens, and nutrition.
 
 Data-source agnostic. No I/O inside the core: models are plain Pydantic, the
 `PurchasedItem` protocol accepts anything. Subclass to add your own fields.

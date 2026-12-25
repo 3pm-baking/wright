@@ -1,5 +1,5 @@
 site_name: wright
-site_description: Multi-domain Python library for bill-of-materials planning, recipe costing, shopping list generation, unit conversion, allergen detection, and nutrition analysis. Works for food, construction, brewing, and manufacturing.
+site_description: "Python library for production planning and consolidated shopping lists: scale a recipe or bill of materials, cost every item, and generate one shopping list with prices, allergens, and nutrition. Works for food, construction, brewing, and manufacturing."
 site_url: https://wright.germanbakingasheville.com
 repo_url: https://github.com/3pm-baking/wright
 theme:
@@ -49,12 +49,13 @@ plugins:
   - search
   - llmstxt:
       markdown_description: |
-        wright is a pure Python library for bills of materials, recipe costing,
-        shopping list aggregation, unit conversion, allergen detection, and
-        nutrition analysis. It models recipes and assemblies as trees of items
-        with quantities and prices, aggregates costs deterministically from the
-        leaves up, and exposes plain dataclasses suitable for LLM agents to
-        inspect and compute over without side effects.
+        wright is a pure Python library for production planning and
+        consolidated shopping lists: scale a recipe or bill of materials, cost
+        every item, and generate one consolidated shopping list with prices,
+        allergens, and nutrition. Recipes and assemblies are trees of items
+        with quantities and prices; costs aggregate deterministically from the
+        leaves up, and plain dataclasses let LLM agents inspect and compute
+        over them without side effects.
       sections:
         Getting Started:
           - guides/getting-started.md
@@ -82,7 +83,7 @@ nav:
   - Core Concepts:
       - Models: guides/core/models.md
       - Costing & Pricing: guides/core/costing.md
-      - Matching & Planning: guides/core/planning.md
+      - Planning & Shopping Lists: guides/core/planning.md
       - Allergens & Nutrition: guides/core/allergens-nutrition.md
   - Guides:
       - Agents & Automation: guides/agents.md
