@@ -44,4 +44,39 @@
     "programmingLanguage": "Python"
   }
   </script>
+
+  {# GA4, production builds only (site_url gate), consent-first order per the
+     measurement plan: consent default -> stored consent -> default params ->
+     gtag.js -> config. Material's own analytics is not configured, so this is
+     the only bootstrap. Content groups resolve at runtime in measure.js from
+     the data-* attributes below; page_view is sent from measure.js so it
+     always carries the group. Coverage is validated by
+     scripts/validate_ga_content_groups.py. #}
+  {% set ga = config.extra.ga or {} %}
+  {% if ga.measurement_id and config.site_url == ga.production_site_url %}
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { dataLayer.push(arguments); }
+      gtag("consent", "default", {
+        analytics_storage: "denied",
+        ad_storage: "denied",
+        ad_user_data: "denied",
+        ad_personalization: "denied",
+        wait_for_update: 500
+      });
+    </script>
+    <script async src="https://www.googletagmanager.com/gtag/js?id={{ ga.measurement_id }}"></script>
+    <script>
+      gtag("config", "{{ ga.measurement_id }}", { send_page_view: false });
+    </script>
+    <script
+      src="{{ "javascripts/measure.js" | url }}"
+      data-ga-id="{{ ga.measurement_id }}"
+      {% for rule in ga.content_groups %}
+      data-{{ loop.index }}-prefix="{{ rule.prefix }}"
+      data-{{ loop.index }}-group="{{ rule.group }}"
+      {% endfor %}
+      defer
+    ></script>
+  {% endif %}
 {% endblock %}

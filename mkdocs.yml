@@ -11,6 +11,28 @@ extra:
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/3pm-baking/wright
+  # GA4 measurement (row: docs engagement). Loaded only when site_url matches
+  # production_site_url, so local/preview builds never send.
+  # Content groups: a page's src_path (without ".md") maps to the FIRST rule
+  # it equals or falls under (prefix followed by "/"). index.md maps to "home".
+  # Validate coverage with: uv run zensical build && uv run python
+  # scripts/validate_ga_content_groups.py
+  # Custom dimensions content_group, cta_id, cta_location must be registered
+  # event-scoped in GA4 Admin or the params arrive unreportable.
+  ga:
+    measurement_id: G-LSQR5YT04Y
+    production_site_url: "https://wright.germanbakingasheville.com/"
+    content_groups:
+      - prefix: guides/core
+        group: guides-core
+      - prefix: guides/agents
+        group: guides-agents
+      - prefix: guides/getting-started
+        group: getting-started
+      - prefix: guides
+        group: guides
+      - prefix: api
+        group: api
 
 extra_templates:
   - robots.txt
