@@ -27,6 +27,26 @@ def _ing(name, quantity, unit):
 
 
 # Generic example recipes — ordinary dishes, invented for the docs.
+# A sub-recipe: rice steamed in a batch, referenced by name from the
+# dishes that use it (product_ref). Made once, used across dishes.
+STEAMED_RICE = _recipe(
+    "Steamed Rice",
+    [("Batch", [_ing("White Rice", 400, "g"), _ing("Water", 500, "ml")])],
+)
+STEAMED_RICE.servings = None  # not portioned as a dish
+STEAMED_RICE.net_weight_grams = 900  # yield after cooking
+
+
+def _rice(quantity: float) -> Ingredient:
+    """Ingredient line that recurses into the Steamed Rice sub-recipe."""
+    return Ingredient(
+        name="Steamed Rice",
+        quantity=quantity,
+        unit="cup",
+        product_ref="Steamed Rice",
+    )
+
+
 RECIPES = [
     _recipe(
         "Veggie Fried Rice",
@@ -34,7 +54,7 @@ RECIPES = [
             (
                 "Rice",
                 [
-                    _ing("Cooked White Rice", 3, "cup"),
+                    _rice(3),
                     _ing("Vegetable Oil", 2, "tbsp"),
                     _ing("Garlic", 2, "clove"),
                     _ing("Frozen Peas", 1, "cup"),
@@ -121,7 +141,7 @@ RECIPES = [
             (
                 "Assembly",
                 [
-                    _ing("Cooked White Rice", 2, "cup"),
+                    _rice(2),
                     _ing("Scallions", 3, "each"),
                 ],
             ),
@@ -160,7 +180,7 @@ OUT = {"yogurt", "milk", "cream"}  # read-off said "no yogurt or milk"
 
 # Pantry assumed on hand, same shape — the staples tier.
 STAPLES = {
-    "cooked white rice": (None, "cup"),
+    "steamed rice": (None, "cup"),
     "white rice": (None, "cup"),
     "red lentils": (None, "cup"),
     "olive oil": (None, "ml"),
@@ -226,7 +246,7 @@ def main():
     print("\n== shopping delta (Stock.use) ==")
     picked = next(r for r in RECIPES if r.name == "Veggie Fried Rice")
     declared = Stock([
-        SupplyItem(name="cooked white rice", quantity=3, unit="cup"),
+        SupplyItem(name="steamed rice", quantity=3, unit="cup"),
         SupplyItem(name="egg", quantity=12, unit="each"),
         SupplyItem(name="soy sauce", quantity=500, unit="ml"),
         SupplyItem(name="sesame oil", quantity=30, unit="ml"),

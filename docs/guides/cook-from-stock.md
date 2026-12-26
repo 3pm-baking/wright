@@ -41,8 +41,31 @@ def ing(name: str, quantity: float, unit: str) -> Ingredient:
     return Ingredient(name=name, quantity=quantity, unit=unit)
 ```
 
-The recipes themselves are plain data. Expand them if you want to
-follow along line by line:
+Cooked rice is not an ingredient; it is a small recipe of its own
+(rice plus water, with a yield). Wright models that directly: define
+the batch once as a sub-recipe, then reference it by name from every
+dish that uses it. No dish repeats the cooking step:
+
+```python
+steamed_rice: Recipe = recipe(
+    "Steamed Rice",
+    [("Batch", [ing("White Rice", 400, "g"), ing("Water", 500, "ml")])],
+)
+steamed_rice.servings = None  # not portioned as a dish
+steamed_rice.net_weight_grams = 900  # yield after cooking
+
+
+def rice(quantity: float) -> Ingredient:
+    """Ingredient line that recurses into the Steamed Rice sub-recipe."""
+    return Ingredient(
+        name="Steamed Rice", quantity=quantity, unit="cup",
+        product_ref="Steamed Rice",
+    )
+```
+
+The recipes themselves are plain data, with `rice(...)` lines where a
+dish needs cooked rice. Expand them if you want to follow along line
+by line:
 
 ??? example "The six recipe definitions"
 
@@ -50,7 +73,7 @@ follow along line by line:
     recipes = [
         recipe("Veggie Fried Rice", [
             ("Rice", [
-                ing("Cooked White Rice", 3, "cup"),
+                rice(3),
                 ing("Vegetable Oil", 2, "tbsp"),
                 ing("Garlic", 2, "clove"),
                 ing("Frozen Peas", 1, "cup"),
@@ -102,7 +125,7 @@ follow along line by line:
                 ing("Toasted Sesame Seeds", 1, "tbsp"),
             ]),
             ("Assembly", [
-                ing("Cooked White Rice", 2, "cup"),
+                rice(2),
                 ing("Scallions", 3, "each"),
             ]),
         ]),
@@ -119,10 +142,18 @@ follow along line by line:
 
 These six span what a real collection looks like: two vegetarian
 dishes, two that need fresh protein, one breakfast, and one dessert.
-They could just as easily come from JSON, YAML, or a database.
+Two of them share the steamed rice batch through `product_ref`: the
+component is defined once and referenced by name, the way a real
+kitchen makes rice once and uses it twice. Notice too what phase 1
+sees: `all_ingredients` returns the ingredient lines as written, so
+the matcher sees `Steamed Rice` by name; it does not silently expand
+the sub-recipe's own rice and water. They could just as easily come
+from JSON, YAML, or a database.
 
 The fridge, read off out loud: *eggs, lots of veggies, tortillas, but
-no yogurt or milk.* Dinner for two tonight.
+no yogurt or milk.* Dinner for two tonight. (A batch of steamed rice
+in the fridge counts as rice; the read-off below has it in the
+staples tier.)
 
 ## Phase 1: match recipes against the read-off
 
@@ -155,7 +186,7 @@ The inventory data, exactly as spoken (the `None` quantities mean
 
     # Pantry/freezer assumed on hand, same shape: the staples tier.
     STAPLES = {
-        "cooked white rice": (None, "cup"),
+        "steamed rice": (None, "cup"),
         "white rice": (None, "cup"),
         "red lentils": (None, "cup"),
         "olive oil": (None, "ml"),
@@ -257,7 +288,7 @@ from wright import Stock, SupplyItem
 picked: Recipe = next(r for r in recipes if r.name == "Veggie Fried Rice")
 
 declared = Stock([
-    SupplyItem(name="cooked white rice", quantity=3, unit="cup"),
+    SupplyItem(name="steamed rice", quantity=3, unit="cup"),
     SupplyItem(name="egg", quantity=12, unit="each"),
     SupplyItem(name="soy sauce", quantity=500, unit="ml"),
     SupplyItem(name="sesame oil", quantity=30, unit="ml"),
@@ -320,4 +351,7 @@ extension (see [API](../api.md)); the built-in behavior stays exact.
 
 For deducting from a known pantry *before* planning a week of meals,
 see [Planning & Shopping Lists](core/planning.md) and
-[Meal Prep](meal-prep.md).
+[Meal Prep](meal-prep.md). The `product_ref` composition shown above
+has a deeper dive, including recursive costing and batch-yield
+accounting, in [Food Service](restaurant.md) under "Sub-Recipes: The
+Restaurant Superpower."

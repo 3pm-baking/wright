@@ -414,11 +414,15 @@ for item in buy_list:
 
 # ── The same loop in the kitchen: cook from what you have ────────────────
 
+# Cooked rice is a sub-recipe, defined once and referenced by name
+# (product_ref recurses into it for costing); see
+# guides/cook-from-stock.md for the full pattern.
 fried_rice = Recipe(
     name="Veggie Fried Rice",
     components=[
         RecipeComponent(name="Rice", ingredients=[
-            Ingredient(name="Cooked White Rice", quantity=3, unit="cup"),
+            Ingredient(name="Steamed Rice", quantity=3, unit="cup",
+                       product_ref="Steamed Rice"),
             Ingredient(name="Garlic", quantity=2, unit="clove"),
             Ingredient(name="Frozen Peas", quantity=1, unit="cup"),
         ]),
@@ -431,7 +435,7 @@ fried_rice = Recipe(
 )
 
 fridge = Stock([
-    SupplyItem(name="Cooked White Rice", quantity=3, unit="cup"),
+    SupplyItem(name="Steamed Rice", quantity=3, unit="cup"),
     SupplyItem(name="Egg", quantity=12, unit="each"),
     SupplyItem(name="Soy Sauce", quantity=500, unit="ml"),
 ])
