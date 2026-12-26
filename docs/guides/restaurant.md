@@ -279,6 +279,19 @@ if deficit:
         print(f"Order: {d.quantity} {d.unit} {d.name}")
 # → Nothing — 5000g stock covers 5100g needed? Wait, that's a deficit!
 # → Order: 100.0 g Atlantic Salmon Fillet
+
+!!! note "How `use()` matches items"
+
+    Deduction is by **exact, case-sensitive name equality**, then unit
+    conversion. `"Atlantic Salmon Fillet"` in stock covers a need named
+    `"Atlantic Salmon Fillet"` but not `"Salmon"`; `"2" Stainless
+    Screws"` is a different item from `"2 inch Stainless Screws"`. When
+    the name matches but units differ, conversion applies only where
+    pint can convert (`g`/`ml`/`each`/`cup`/`tbsp` are fine;
+    `head` vs `clove` is not). Canonicalize names at your data
+    boundary — lowercase, singular — before building `Stock` or needs.
+    See [Cook From What You Have](cook-from-stock.md) for the
+    full pattern and its edge cases.
 ```
 
 ## Pricing Rules

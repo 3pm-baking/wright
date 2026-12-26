@@ -411,6 +411,44 @@ for item in buy_list:
 # → Buy: Joist Hangers — 8 each          (16 needed − 8 on hand)
 # → Buy: 5/4" Cedar Decking — 160 ft
 # → Buy: 2" Stainless Screws — 500 each  (600 needed − 100 on hand)
+
+# ── The same loop in the kitchen: cook from what you have ────────────────
+
+fried_rice = Recipe(
+    name="Veggie Fried Rice",
+    components=[
+        RecipeComponent(name="Rice", ingredients=[
+            Ingredient(name="Cooked White Rice", quantity=3, unit="cup"),
+            Ingredient(name="Garlic", quantity=2, unit="clove"),
+            Ingredient(name="Frozen Peas", quantity=1, unit="cup"),
+        ]),
+        RecipeComponent(name="Finish", ingredients=[
+            Ingredient(name="Egg", quantity=2, unit="each"),
+            Ingredient(name="Soy Sauce", quantity=2, unit="tbsp"),
+            Ingredient(name="Scallions", quantity=2, unit="each"),
+        ]),
+    ],
+)
+
+fridge = Stock([
+    SupplyItem(name="Cooked White Rice", quantity=3, unit="cup"),
+    SupplyItem(name="Egg", quantity=12, unit="each"),
+    SupplyItem(name="Soy Sauce", quantity=500, unit="ml"),
+])
+
+fridge, buy_list = fridge.use(fried_rice.all_ingredients)
+for item in buy_list:
+    print(f"Buy: {item.name} — {item.quantity:.0f} {item.unit}")
+# → Buy: Garlic — 2 clove
+# → Buy: Frozen Peas — 1 cup
+# → Buy: Scallions — 2 each
+
+# Matching a whole *spoken* read-off ("eggs, veggies, wraps, no dairy")
+# against a recipe collection? That's name-level matching plus
+# Stock.use() for the counted items — full pattern in
+# guides/cook-from-stock.md.
+
+
 ```
 
 The same ``calculate_ingredient_cost()`` and ``Stock`` work across all domains.
