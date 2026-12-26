@@ -289,7 +289,7 @@ if deficit:
     the name matches but units differ, conversion applies only where
     pint can convert (`g`/`ml`/`each`/`cup`/`tbsp` are fine;
     `head` vs `clove` is not). Canonicalize names at your data
-    boundary — lowercase, singular — before building `Stock` or needs.
+    boundary (lowercase, singular) before building `Stock` or needs.
     See [Cook From What You Have](cook-from-stock.md) for the
     full pattern and its edge cases.
 ```

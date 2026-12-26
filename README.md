@@ -438,10 +438,10 @@ fridge = Stock([
 
 fridge, buy_list = fridge.use(fried_rice.all_ingredients)
 for item in buy_list:
-    print(f"Buy: {item.name} — {item.quantity:.0f} {item.unit}")
-# → Buy: Garlic — 2 clove
-# → Buy: Frozen Peas — 1 cup
-# → Buy: Scallions — 2 each
+    print(f"Buy: {item.name}, {item.quantity:.0f} {item.unit}")
+# → Buy: Garlic, 2 clove
+# → Buy: Frozen Peas, 1 cup
+# → Buy: Scallions, 2 each
 
 # Matching a whole *spoken* read-off ("eggs, veggies, wraps, no dairy")
 # against a recipe collection? That's name-level matching plus

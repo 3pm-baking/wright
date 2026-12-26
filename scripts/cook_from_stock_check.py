@@ -233,7 +233,7 @@ def main():
     ])
     _, delta = declared.use(supply(picked.all_ingredients))
     for d in delta:
-        print(f"  buy: {d.name} — {d.quantity} {d.unit}")
+        print(f"  buy: {d.name}, {d.quantity} {d.unit}")
 
 
 if __name__ == "__main__":
