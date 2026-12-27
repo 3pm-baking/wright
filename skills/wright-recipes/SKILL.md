@@ -4,7 +4,7 @@ description: Work with recipes and food using the wright-core library and CLI. P
 license: MIT
 metadata:
   author: 3pm-baking
-  version: "0.3.1"
+  version: "0.4.1"
 ---
 
 # Wright: recipes, shopping lists, and food planning
