@@ -40,11 +40,33 @@ overnight_oats = Recipe(
 )
 
 purchases = [
-    Purchase(name="Rolled Oats", quantity=1000, unit="g", price=Decimal("3.49"), store="Costco"),
-    Purchase(name="Greek Yogurt", quantity=907, unit="g", price=Decimal("5.99"), store="Costco"),
-    Purchase(name="Honey", quantity=500, unit="g", price=Decimal("6.49"), store="Costco"),
-    Purchase(name="Chia Seeds", quantity=400, unit="g", price=Decimal("7.99"), store="Costco"),
-    Purchase(name="Almond Milk", quantity=1900, unit="ml", price=Decimal("3.29"), store="Kroger"),
+    Purchase(
+        name="Rolled Oats",
+        quantity=1000,
+        unit="g",
+        price=Decimal("3.49"),
+        store="Costco",
+    ),
+    Purchase(
+        name="Greek Yogurt",
+        quantity=907,
+        unit="g",
+        price=Decimal("5.99"),
+        store="Costco",
+    ),
+    Purchase(
+        name="Honey", quantity=500, unit="g", price=Decimal("6.49"), store="Costco"
+    ),
+    Purchase(
+        name="Chia Seeds", quantity=400, unit="g", price=Decimal("7.99"), store="Costco"
+    ),
+    Purchase(
+        name="Almond Milk",
+        quantity=1900,
+        unit="ml",
+        price=Decimal("3.29"),
+        store="Kroger",
+    ),
 ]
 
 DENSITY = {
@@ -129,8 +151,13 @@ chicken_dinner = Recipe(
             name="Side",
             ingredients=[
                 # 1 each = 300 g: see "Count-based units" below
-                Ingredient(name="Sweet Potato", quantity=1, unit="each",
-                           equivalent_quantity=300, equivalent_unit="g"),
+                Ingredient(
+                    name="Sweet Potato",
+                    quantity=1,
+                    unit="each",
+                    equivalent_quantity=300,
+                    equivalent_unit="g",
+                ),
             ],
         ),
     ],
@@ -154,15 +181,49 @@ quinoa_bowl = Recipe(
 )
 
 purchases += [
-    Purchase(name="Chicken Breast", quantity=1400, unit="g", price=Decimal("11.98"), store="Kroger"),
-    Purchase(name="Lemon Juice", quantity=240, unit="ml", price=Decimal("2.49"), store="Kroger"),
-    Purchase(name="Garlic", quantity=12, unit="clove", price=Decimal("1.29"), store="Kroger"),
-    Purchase(name="Olive Oil", quantity=1000, unit="ml", price=Decimal("8.99"), store="Costco"),
-    Purchase(name="Salt", quantity=737, unit="g", price=Decimal("1.19"), store="Kroger"),
-    Purchase(name="Sweet Potato", quantity=1100, unit="g", price=Decimal("2.98"), store="Kroger"),
-    Purchase(name="Quinoa", quantity=900, unit="g", price=Decimal("6.99"), store="Kroger"),
-    Purchase(name="Chickpeas", quantity=850, unit="g", price=Decimal("1.79"), store="Kroger"),
-    Purchase(name="Spinach", quantity=280, unit="g", price=Decimal("3.49"), store="Kroger"),
+    Purchase(
+        name="Chicken Breast",
+        quantity=1400,
+        unit="g",
+        price=Decimal("11.98"),
+        store="Kroger",
+    ),
+    Purchase(
+        name="Lemon Juice",
+        quantity=240,
+        unit="ml",
+        price=Decimal("2.49"),
+        store="Kroger",
+    ),
+    Purchase(
+        name="Garlic", quantity=12, unit="clove", price=Decimal("1.29"), store="Kroger"
+    ),
+    Purchase(
+        name="Olive Oil",
+        quantity=1000,
+        unit="ml",
+        price=Decimal("8.99"),
+        store="Costco",
+    ),
+    Purchase(
+        name="Salt", quantity=737, unit="g", price=Decimal("1.19"), store="Kroger"
+    ),
+    Purchase(
+        name="Sweet Potato",
+        quantity=1100,
+        unit="g",
+        price=Decimal("2.98"),
+        store="Kroger",
+    ),
+    Purchase(
+        name="Quinoa", quantity=900, unit="g", price=Decimal("6.99"), store="Kroger"
+    ),
+    Purchase(
+        name="Chickpeas", quantity=850, unit="g", price=Decimal("1.79"), store="Kroger"
+    ),
+    Purchase(
+        name="Spinach", quantity=280, unit="g", price=Decimal("3.49"), store="Kroger"
+    ),
 ]
 DENSITY["liquids"] |= {"Lemon Juice": 1.03}
 DENSITY["volume_weights"]["Salt"] = {"tsp": 6.0}
@@ -185,7 +246,9 @@ total = sum(i.total_cost for i in items if i.total_cost is not None)
 print(f"Week total: ${total:.2f}\n")
 for i in sorted(items, key=lambda x: x.total_cost or Decimal(0), reverse=True):
     share = (i.total_cost / total) if i.total_cost is not None else 0
-    print(f"  {i.name:22s} {i.quantity:>7g} {i.unit:5s} ${i.total_cost:.2f} ({share:.0%})")
+    print(
+        f"  {i.name:22s} {i.quantity:>7g} {i.unit:5s} ${i.total_cost:.2f} ({share:.0%})"
+    )
 ```
 
 ```
@@ -219,7 +282,7 @@ For meal planners, the same shopping list gives cost per serving and per
 day — the two numbers that decide whether a plan fits a budget:
 
 ```python
-servings = 9   # 3 recipes x 3 batches
+servings = 9  # 3 recipes x 3 batches
 print(f"Per serving: ${total / servings:.2f}")
 print(f"Per day (5-day plan): ${total / 5:.2f}")
 ```
@@ -242,8 +305,13 @@ purchase record uses the same unit. When they differ, put the conversion
 on the ingredient:
 
 ```python
-Ingredient(name="Sweet Potato", quantity=1, unit="each",
-           equivalent_quantity=300, equivalent_unit="g")
+Ingredient(
+    name="Sweet Potato",
+    quantity=1,
+    unit="each",
+    equivalent_quantity=300,
+    equivalent_unit="g",
+)
 ```
 
 This says 1 each = 300 g, so a $2.98 / 1100 g bag prices a single potato
