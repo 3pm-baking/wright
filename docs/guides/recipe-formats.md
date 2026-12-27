@@ -124,18 +124,14 @@ shops work, and how 3pm's own template directory works: one layout
 file, many data files, so restyling means editing the template and
 changing recipes means editing data, never both at once.
 
-The template reads a JSON file and typesets a cover, a table of
-contents, and one page per recipe. Nothing in it knows where the data
-came from:
+The template lives as a real file, committed next to this guide:
+[cookbook.typ](../assets/cookbook.typ). It reads a JSON file and
+typesets a cover, a table of contents, and one page per recipe. Nothing
+in it knows where the data came from; the heart of it is one card
+function plus a walk over the sections:
 
-```python
-cookbook_typ = r"""
-// cookbook.typ - layout only; data comes from book.json
+```typ
 #let book = json("book.json")
-
-#set page(paper: "a5", margin: 1.6cm, numbering: "1 / 1")
-#set text(size: 10pt)
-#set heading(numbering: none)
 
 #let card(r) = {
   heading(level: 2, r.name)
@@ -160,22 +156,6 @@ cookbook_typ = r"""
   }
 }
 
-// Cover
-#align(center)[
-  #v(3cm)
-  #text(24pt, weight: "bold")[#book.title]
-  #v(.6em)
-  #text(11pt, fill: luma(60%))[#book.subtitle]
-  #v(4cm)
-  #text(9pt, fill: luma(60%))[#book.footer]
-]
-
-#pagebreak()
-
-#outline(title: "Contents", depth: 2)
-
-#pagebreak()
-
 #for (si, section) in book.sections.enumerate() {
   if si > 0 {
     pagebreak()
@@ -185,7 +165,6 @@ cookbook_typ = r"""
     card(r)
   }
 }
-"""
 ```
 
 On the Python side, serialize the recipes into the shape the template
@@ -257,13 +236,16 @@ json_text = json.dumps(book, indent=2)
 print(json_text[:220])
 ```
 
-Write both files next to each other and compile. This time the template
-is a real file, so `typst.compile()` takes its path as a plain string:
+Copy the template next to your data and compile. The template is a
+real file, so `typst.compile()` takes its path as a plain string:
 
 ```python
+import shutil
 from pathlib import Path
 
-Path("cookbook.typ").write_text(cookbook_typ)
+template_path = Path("../assets/cookbook.typ")  # wherever the template lives
+
+shutil.copy(template_path, "cookbook.typ")
 Path("book.json").write_text(json_text)
 
 import typst
