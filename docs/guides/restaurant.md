@@ -330,6 +330,370 @@ for item in shopping.all_items:
     print(f"  [{station}] {item.name}")
 ```
 
+# For volume-to-weight (olive oil), provide density data:
+density_data = {"liquids": {"Olive Oil": 0.91}}  # 0.91 g/ml
+cost = calculate_recipe_cost(dish, supplier_prices, density_data=density_data)
+```
+
+Density data is bring-your-own by design: `wright` ships no ingredient
+database, so nothing blocks you from costing a dish on day one. The
+trade-off is accuracy you control. Conversions that bridge volume and
+weight (tbsp of dressing to grams purchased, cups of honey to the jug)
+need a density for that product. Without one, wright does not guess:
+those lines come back unpriced or unmatched, so check the output for
+missing costs rather than trusting a total that skipped them. Supply
+densities for what you actually buy (density in g/ml under `"liquids"`,
+or direct weights like `"cinnamon": {"tsp": 2.6}` under
+`"volume_weights"`). Volume-to-volume conversions (quart to floz, liter
+to gallon) need no density data at all. When a supplier sells a liquid
+by weight but your kitchen recipe uses volume measures, add that
+product's density, or price the purchase in a volume unit instead.
+
+## Set Menus and Banquet Events
+
+A banquet order is a structure: 60 guests, every guest gets every
+course. `wright` turns that structure into itemized production
+quantities and a costed shopping list with `analyze_menu`:
+
+```python
+from datetime import date
+from decimal import Decimal
+
+from wright import (
+    ProductionItem,
+    ProductionRun,
+    Purchase,
+    Recipe,
+    RecipeComponent,
+    Ingredient,
+    analyze_menu,
+    margin_price,
+)
+
+spring_caesar = Recipe(
+    name="Spring Caesar",
+    components=[
+        RecipeComponent(
+            name="Plate",
+            ingredients=[
+                Ingredient(name="Romaine", quantity=100, unit="g"),
+                Ingredient(name="Caesar Dressing", quantity=2, unit="tbsp"),
+                Ingredient(name="Croutons", quantity=40, unit="g"),
+                Ingredient(name="Parmesan", quantity=20, unit="g"),
+            ],
+        )
+    ],
+    servings=1,
+)
+
+seared_salmon = Recipe(
+    name="Pan-Seared Salmon",
+    components=[
+        RecipeComponent(
+            name="Plate",
+            ingredients=[
+                Ingredient(name="Salmon Fillet", quantity=170, unit="g"),
+                Ingredient(name="Olive Oil", quantity=2, unit="tbsp"),
+                Ingredient(name="Asparagus", quantity=150, unit="g"),
+            ],
+        )
+    ],
+    servings=1,
+)
+
+olive_oil_cake = Recipe(
+    name="Olive Oil Cake",
+    components=[
+        RecipeComponent(
+            name="Base",
+            ingredients=[
+                Ingredient(name="Flour", quantity=200, unit="g"),
+                Ingredient(name="Sugar", quantity=150, unit="g"),
+                Ingredient(name="Olive Oil", quantity=100, unit="ml"),
+                Ingredient(name="Egg", quantity=3, unit="each"),
+                Ingredient(name="Almond Milk", quantity=150, unit="ml"),
+            ],
+        )
+    ],
+    servings=8,
+)
+
+courses = [spring_caesar, seared_salmon, olive_oil_cake]
+
+supplier = [
+    Purchase(name="Salmon Fillet", quantity=2000, unit="g", price=Decimal("44.00")),
+    Purchase(name="Olive Oil", quantity=1000, unit="ml", price=Decimal("8.99")),
+    Purchase(name="Asparagus", quantity=1000, unit="g", price=Decimal("5.90")),
+    Purchase(name="Romaine", quantity=1000, unit="g", price=Decimal("2.20")),
+    # A liquid bought by volume prices cleanly against a volume item.
+    Purchase(name="Caesar Dressing", quantity=128, unit="floz", price=Decimal("12.50")),
+    Purchase(name="Croutons", quantity=500, unit="g", price=Decimal("3.50")),
+    Purchase(name="Parmesan", quantity=500, unit="g", price=Decimal("11.00")),
+    Purchase(name="Flour", quantity=5000, unit="g", price=Decimal("4.50")),
+    Purchase(name="Sugar", quantity=4000, unit="g", price=Decimal("3.80")),
+    Purchase(name="Egg", quantity=180, unit="each", price=Decimal("6.20")),
+    Purchase(name="Almond Milk", quantity=1900, unit="ml", price=Decimal("3.29")),
+]
+
+# The banquet order: 60 guests, everyone gets every course.
+# The cake yields 8 slices per batch, so 60 covers 60 plated desserts.
+event = ProductionRun(
+    date=date(2027, 3, 20),
+    production=[
+        ProductionItem(assembly="Spring Caesar", quantity=60),
+        ProductionItem(assembly="Pan-Seared Salmon", quantity=60),
+        ProductionItem(assembly="Olive Oil Cake", quantity=60),
+    ],
+    target_dates=[date(2027, 3, 21)],
+)
+
+analysis = analyze_menu(event.production, courses, supplier, date=date(2027, 3, 21))
+print(f"Event food cost: ${analysis.total_cost:.2f}")
+print(f"Per guest:        ${analysis.total_cost / 60:.2f}")
+
+plate = analysis.total_cost / 60
+print(f"Set menu price at 70% margin: ${margin_price(plate, Decimal('0.70')):.2f}")
+print()
+for mc in sorted(
+    analysis.items, key=lambda m: m.total_cost or Decimal(0), reverse=True
+)[:5]:
+    print(
+        f"  {mc.item.name:16s} {mc.item.quantity:>9.1f} "
+        f"{mc.item.unit:<5s} ${mc.total_cost:.2f}"
+    )
+```
+
+```
+Event food cost: $450.69
+Per guest:        $7.51
+Set menu price at 70% margin: $25.04
+
+  Salmon Fillet      10200.0 g     $224.40
+  Olive Oil              2.0 gallon $69.76
+  Asparagus           9000.0 g     $53.10
+  Parmesan            1200.0 g     $26.40
+  Croutons            2400.0 g     $16.80
+```
+
+The itemization is the prep order too: 10.2 kg of salmon, 9 kg of
+asparagus, 6 kg of romaine, 12 kg of flour. Half your plate cost sits in
+the salmon, so that is the line to negotiate or re-portion first.
+
+## Dietary Restrictions at Service
+
+Guests ask three questions at booking: what contains what, what is
+vegan, and what is gluten-free. `detect_allergens` answers the first,
+`detect_dietary_properties` the other two:
+
+```python
+from wright import (
+    Recipe,
+    RecipeComponent,
+    Ingredient,
+    detect_allergens,
+    detect_dietary_properties,
+    DEFAULT_DAIRY_KEYS,
+    DEFAULT_GLUTEN_KEYS,
+    DEFAULT_NON_VEGAN_KEYS,
+)
+
+spring_caesar = Recipe(
+    name="Spring Caesar",
+    components=[
+        RecipeComponent(
+            name="Plate",
+            ingredients=[
+                Ingredient(name="Romaine", quantity=100, unit="g"),
+                Ingredient(name="Caesar Dressing", quantity=2, unit="tbsp"),
+                Ingredient(name="Croutons", quantity=40, unit="g"),
+                Ingredient(name="Parmesan", quantity=20, unit="g"),
+            ],
+        )
+    ],
+    servings=1,
+)
+
+seared_salmon = Recipe(
+    name="Pan-Seared Salmon",
+    components=[
+        RecipeComponent(
+            name="Plate",
+            ingredients=[
+                Ingredient(name="Salmon Fillet", quantity=170, unit="g"),
+                Ingredient(name="Olive Oil", quantity=2, unit="tbsp"),
+                Ingredient(name="Asparagus", quantity=150, unit="g"),
+            ],
+        )
+    ],
+    servings=1,
+)
+
+quinoa_bowl = Recipe(
+    name="Quinoa Power Bowl",
+    components=[
+        RecipeComponent(
+            name="Plate",
+            ingredients=[
+                Ingredient(name="Quinoa", quantity=100, unit="g"),
+                Ingredient(name="Chickpeas", quantity=120, unit="g"),
+                Ingredient(name="Spinach", quantity=50, unit="g"),
+                Ingredient(name="Olive Oil", quantity=1, unit="tbsp"),
+            ],
+        )
+    ],
+    servings=1,
+)
+
+olive_oil_cake = Recipe(
+    name="Olive Oil Cake",
+    components=[
+        RecipeComponent(
+            name="Base",
+            ingredients=[
+                Ingredient(name="Flour", quantity=200, unit="g"),
+                Ingredient(name="Sugar", quantity=150, unit="g"),
+                Ingredient(name="Olive Oil", quantity=100, unit="ml"),
+                Ingredient(name="Egg", quantity=3, unit="each"),
+                Ingredient(name="Almond Milk", quantity=150, unit="ml"),
+            ],
+        )
+    ],
+    servings=8,
+)
+
+menu = [
+    ("Spring Caesar", spring_caesar),
+    ("Pan-Seared Salmon", seared_salmon),
+    ("Quinoa Power Bowl", quinoa_bowl),
+    ("Olive Oil Cake", olive_oil_cake),
+]
+
+allergy_map = {
+    "milk": "Milk",
+    "parmesan": "Milk",
+    "wheat": "Wheat",
+    "flour": "Wheat",
+    "crouton": "Wheat",
+    "egg": "Egg",
+    "salmon": "Fish",
+    "almond": "Tree Nuts",
+}
+
+# The built-in keyword lists cover common names ("cheese", "fish") but
+# not every menu ingredient ("parmesan", "salmon"). Extend them with
+# your own ingredient names, or a dish can pass as vegan that isn't.
+vegan_keys = DEFAULT_NON_VEGAN_KEYS | {"parmesan", "salmon"}
+dairy_keys = DEFAULT_DAIRY_KEYS | {"parmesan"}
+gluten_keys = DEFAULT_GLUTEN_KEYS | {"crouton"}
+
+vegan_friendly = []
+for label, recipe in menu:
+    contains = detect_allergens(recipe, allergy_map)
+    badges = detect_dietary_properties(
+        recipe,
+        non_vegan_keys=vegan_keys,
+        dairy_keys=dairy_keys,
+        gluten_keys=gluten_keys,
+    )
+    print(
+        f"{label}: {', '.join(contains) or 'no listed allergens'} | {', '.join(badges) or 'no badges'}"
+    )
+    if "VEGAN" in badges:
+        vegan_friendly.append(label)
+print(f"Vegan-guest options: {vegan_friendly}")
+```
+
+```
+Spring Caesar: Milk, Wheat | no badges
+Pan-Seared Salmon: Fish | DAIRY-FREE, GLUTEN-FREE
+Quinoa Power Bowl: no listed allergens | VEGAN, GLUTEN-FREE
+Olive Oil Cake: Egg, Milk, Tree Nuts, Wheat | no badges
+Vegan-guest options: ['Quinoa Power Bowl']
+```
+
+Print this table with the menu, and the floor staff answers the three
+questions without walking back to the kitchen. Badges are conservative
+by construction: a dish earns VEGAN only when every non-byproduct
+ingredient qualifies.
+
+## Sourcing Swaps: Standard vs Organic
+
+The same dish, two purchase catalogs. Swap standard suppliers for
+organic ones and see exactly what it does to plate cost and menu price:
+
+```python
+from decimal import Decimal
+
+from wright import (
+    Recipe,
+    RecipeComponent,
+    Ingredient,
+    Purchase,
+    calculate_recipe_cost,
+    margin_price,
+)
+
+seared_salmon = Recipe(
+    name="Pan-Seared Salmon",
+    components=[
+        RecipeComponent(
+            name="Plate",
+            ingredients=[
+                Ingredient(name="Salmon Fillet", quantity=170, unit="g"),
+                Ingredient(name="Olive Oil", quantity=2, unit="tbsp"),
+                Ingredient(name="Asparagus", quantity=150, unit="g"),
+            ],
+        )
+    ],
+    servings=1,
+)
+
+DENSITY = {"liquids": {"Olive Oil": 0.91}}
+MENU_PRICE = Decimal("26.00")
+
+standard = [
+    Purchase(name="Salmon Fillet", quantity=2000, unit="g", price=Decimal("44.00")),
+    Purchase(name="Olive Oil", quantity=1000, unit="ml", price=Decimal("8.99")),
+    Purchase(name="Asparagus", quantity=1000, unit="g", price=Decimal("5.90")),
+]
+organic = [
+    Purchase(name="Salmon Fillet", quantity=2000, unit="g", price=Decimal("59.00")),
+    Purchase(name="Olive Oil", quantity=1000, unit="ml", price=Decimal("14.50")),
+    Purchase(name="Asparagus", quantity=1000, unit="g", price=Decimal("7.40")),
+]
+
+std_cost = calculate_recipe_cost(
+    seared_salmon, standard, density_data=DENSITY
+).total_cost_range.midpoint
+org_cost = calculate_recipe_cost(
+    seared_salmon, organic, density_data=DENSITY
+).total_cost_range.midpoint
+
+print(f"Standard plate: ${std_cost:.2f}")
+print(f"Organic plate:  ${org_cost:.2f} (+${org_cost - std_cost:.2f})")
+print()
+for label, cost in [("standard", std_cost), ("organic", org_cost)]:
+    price = margin_price(cost, Decimal("0.70"))
+    food_cost_pct = cost / MENU_PRICE * 100
+    print(
+        f"{label:9s} plate ${cost:.2f} -> price at 70% margin "
+        f"${price:.2f} -> at ${MENU_PRICE:.0f} menu: food cost {food_cost_pct:.0f}%"
+    )
+```
+
+```
+Standard plate: $4.89
+Organic plate:  $6.55 (+$1.66)
+
+standard  plate $4.89 -> price at 70% margin $16.30 -> at $26 menu: food cost 19%
+organic   plate $6.55 -> price at 70% margin $21.85 -> at $26 menu: food cost 25%
+```
+
+At a $26 menu price the organic swap stays inside a comfortable food
+cost, so the decision is positioning, not arithmetic. Change the prices
+to your supplier quotes and the same ten lines answer it for your
+kitchen.
+
 ## Where to Go From Here
 
 - Build a prep list generator on top of `generate_shopping_list`
