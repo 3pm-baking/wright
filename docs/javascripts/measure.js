@@ -29,7 +29,7 @@
       .replace(/^\/+/, "")
       .replace(/index\.html$/, "")
       .replace(/\/+$/, "");
-    if (path === "") return "home";
+    if (path === "") return "docs-home";
     for (var i = 0; i < rules.length; i++) {
       var prefix = rules[i].prefix;
       if (path === prefix || path.indexOf(prefix + "/") === 0) {

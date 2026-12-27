@@ -14,25 +14,29 @@ extra:
   # GA4 measurement (row: docs engagement). Loaded only when site_url matches
   # production_site_url, so local/preview builds never send.
   # Content groups: a page's src_path (without ".md") maps to the FIRST rule
-  # it equals or falls under (prefix followed by "/"). index.md maps to "home".
+  # it equals or falls under (prefix followed by "/"). index.md maps to
+  # "docs-home". The docs-* prefix keeps wright groups distinct from the
+  # main site's content groups (home, products, blog, ...), which share the
+  # same GA4 property.
   # Validate coverage with: uv run zensical build && uv run python
   # scripts/validate_ga_content_groups.py
-  # Custom dimensions content_group, cta_id, cta_location must be registered
-  # event-scoped in GA4 Admin or the params arrive unreportable.
+  # NOTE: event-scoped params are queryable via the Data API as
+  # customEvent:<param> without registering dimensions; UI registration is
+  # only needed for console-native reports.
   ga:
     measurement_id: G-LSQR5YT04Y
     production_site_url: "https://wright.germanbakingasheville.com/"
     content_groups:
       - prefix: guides/core
-        group: guides-core
+        group: docs-guides-core
       - prefix: guides/agents
-        group: guides-agents
+        group: docs-guides-agents
       - prefix: guides/getting-started
-        group: getting-started
+        group: docs-getting-started
       - prefix: guides
-        group: guides
+        group: docs-guides
       - prefix: api
-        group: api
+        group: docs-api
 
 extra_templates:
   - robots.txt

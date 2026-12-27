@@ -26,7 +26,7 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MKDOCS_YML = REPO_ROOT / "mkdocs.yml"
 SITEMAP = REPO_ROOT / "site" / "sitemap.xml"
-HOME = "home"
+HOME = "docs-home"
 FALLBACK = "other"
 
 
@@ -82,7 +82,7 @@ def main() -> int:
     if unused:
         failures.append(f"groups no page resolves to: {sorted(unused)}")
     if HOME not in resolved.values():
-        failures.append("no homepage resolved to 'home'")
+        failures.append("no homepage resolved to 'docs-home'")
 
     if failures:
         print("GA4 content-group coverage FAILED:")
