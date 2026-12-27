@@ -4,7 +4,7 @@ description: Build a weekly meal plan and one consolidated shopping list from re
 license: MIT
 metadata:
   author: 3pm-baking
-  version: "0.3.0"
+  version: "0.4.1"
 ---
 
 # Weekly meal plan with a consolidated shopping list
@@ -128,7 +128,9 @@ wants to review each scaled recipe before consolidation.
 The CLI is a sliver of wright-core. Cost the week's list against a
 purchase history, check allergens across the plan, or analyze
 nutrition — all from the library. See the `wright-recipes` skill for
-the capability map and PEP 723 script patterns.
+the capability map and PEP 723 script patterns, and the
+[food cost calculator guide](https://wright.germanbakingasheville.com/guides/food-cost/)
+for per-serving and per-day plan costing.
 
 ## When not to use this skill
 

@@ -4,7 +4,7 @@ description: Work with recipes and food using the wright-core library and CLI. P
 license: MIT
 metadata:
   author: 3pm-baking
-  version: "0.3.0"
+  version: "0.4.1"
 ---
 
 # Wright: recipes, shopping lists, and food planning
@@ -205,7 +205,9 @@ purchases = [Purchase(name="Flour", quantity=5000, unit="g", price=Decimal("4.49
 costs = calculate_shopping_list_cost(shopping, purchases)
 
 # Allergens and pricing
-print(detect_dietary_properties(cake))  # ["Gluten", "Dairy", "Eggs"]
+print(detect_dietary_properties(cake))  # [] — butter disqualifies
+# vegan + dairy-free, flour disqualifies gluten-free; badges are
+# conservative, a dish earns a badge only when every ingredient qualifies
 print(margin_price(Decimal("2.00"), 0.67))  # price at 67% margin
 ```
 
@@ -215,12 +217,24 @@ Capability map (all importable from `wright`):
 |---|---|
 | Models & validation | `Recipe`, `RecipeComponent`, `Ingredient`, `Assembly`, `Material` (pydantic) |
 | Shopping lists | `generate_shopping_list`, `group_shopping_items`, `calculate_shopping_list_cost` |
-| Costing & pricing | `calculate_recipe_cost`, `margin_price`, `Purchase` |
-| Allergens & diet | `detect_dietary_properties` |
+| Costing & pricing | `calculate_recipe_cost`, `calculate_shopping_list_cost`, `analyze_menu`, `margin_price`, `Purchase` |
+| Allergens & diet | `detect_allergens`, `trace_allergens`, `detect_dietary_properties` |
 | Nutrition | `calculate_recipe_macros` |
 | Supply / pantry | `Stock`, `SupplyItem` |
 | Custom matching | `key_fn`, `item_factory`, pickers (all injectable) |
 | Non-food domains | `Assembly` + `Material` directly (BOMs, brewing, construction) |
+
+`generate_shopping_list` and `analyze_menu` accept either an iterable
+of assemblies or a `{name: assembly}` dict.
+
+Walkthroughs for the costing and food-service capabilities:
+
+- [Food cost calculator](https://wright.germanbakingasheville.com/guides/food-cost/):
+  per-serving costs, food cost %, margin pricing, shopping-list and
+  meal-plan breakdowns
+- [Restaurant guide](https://wright.germanbakingasheville.com/guides/restaurant/):
+  banquet costing with `analyze_menu`, dietary badges at service,
+  sourcing swaps
 
 Run scripts with `uv run script.py` — uv resolves the dependency
 inline. For exploration, `uv run --with wright-core python` starts a
