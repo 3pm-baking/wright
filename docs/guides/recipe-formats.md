@@ -113,6 +113,176 @@ imperial-first cards, convert ingredients with
 `convert_ingredient_to_grams` and its inverse before rendering (see
 [recipe scaling](recipe-scaling.md) for the density-driven conversion).
 
+<iframe src="../assets/caesar-salad-card.pdf" width="100%" height="480" title="Caesar salad card PDF"></iframe>
+
+## From card to cookbook: a Typst template with injected data
+
+The card route renders markup inline, one recipe at a time. For a
+multipage document, flip to the template route: a Typst template file
+owns the layout, and the recipes arrive as data. This is how print
+shops work, and how 3pm's own template directory works: one layout
+file, many data files, so restyling means editing the template and
+changing recipes means editing data, never both at once.
+
+The template reads a JSON file and typesets a cover, a table of
+contents, and one page per recipe. Nothing in it knows where the data
+came from:
+
+```python
+cookbook_typ = r"""
+// cookbook.typ - layout only; data comes from book.json
+#let book = json("book.json")
+
+#set page(paper: "a5", margin: 1.6cm, numbering: "1 / 1")
+#set text(size: 10pt)
+#set heading(numbering: none)
+
+#let card(r) = {
+  heading(level: 2, r.name)
+  text(size: 9pt, fill: luma(60%))[
+    Serves #r.servings
+    #if r.prep != none [ · Prep #r.prep min]
+    #if r.cook != none [ · Cook #r.cook min]
+  ]
+  v(.4em)
+  for c in r.components {
+    heading(level: 3, c.name)
+    table(
+      columns: (1fr, auto),
+      stroke: none,
+      inset: (y: 3pt),
+      ..c.ingredients.map(i => (i.name, [#i.quantity #i.unit])).flatten(),
+    )
+  }
+  if r.instructions.len() > 0 {
+    heading(level: 3, "Instructions")
+    enum(..r.instructions)
+  }
+}
+
+// Cover
+#align(center)[
+  #v(3cm)
+  #text(24pt, weight: "bold")[#book.title]
+  #v(.6em)
+  #text(11pt, fill: luma(60%))[#book.subtitle]
+  #v(4cm)
+  #text(9pt, fill: luma(60%))[#book.footer]
+]
+
+#pagebreak()
+
+#outline(title: "Contents", depth: 2)
+
+#pagebreak()
+
+#for (si, section) in book.sections.enumerate() {
+  if si > 0 {
+    pagebreak()
+  }
+  heading(level: 1, section.name)
+  for r in section.recipes {
+    card(r)
+  }
+}
+"""
+```
+
+On the Python side, serialize the recipes into the shape the template
+reads. This serializer is where model fields become template fields:
+`prep_time` becomes `prep`, and quantities are formatted with `:g` so a
+cook reads `100 g`, not `100.0 g`:
+
+```python
+import json
+
+
+def recipe_data(recipe: Recipe) -> dict:
+    """Serialize a Recipe into the shape the template reads."""
+    return {
+        "name": recipe.name,
+        "servings": recipe.servings,
+        "prep": recipe.prep_time,
+        "cook": recipe.cook_time,
+        "components": [
+            {
+                "name": c.name,
+                "ingredients": [
+                    {
+                        "name": i.name,
+                        "quantity": f"{i.quantity:g}",
+                        "unit": i.unit,
+                    }
+                    for i in c.ingredients
+                ],
+            }
+            for c in recipe.components
+        ],
+        "instructions": list(recipe.instructions),
+    }
+
+
+lemon_cake = Recipe(
+    name="Lemon Cake",
+    components=[
+        RecipeComponent(
+            name="Batter",
+            ingredients=[
+                Ingredient(name="Flour", quantity=300, unit="g"),
+                Ingredient(name="Butter", quantity=200, unit="g"),
+            ],
+        ),
+    ],
+    instructions=[
+        "Cream butter and sugar.",
+        "Fold in flour.",
+        "Bake 40 min at 350 F.",
+    ],
+    prep_time=20,
+    cook_time=40,
+    servings=12,
+)
+
+book = {
+    "title": "The Wright Sample Cookbook",
+    "subtitle": "Sample recipes from the wright docs",
+    "footer": "Compiled from wright Recipe models",
+    "sections": [
+        {"name": "Salads", "recipes": [recipe_data(caesar_salad)]},
+        {"name": "Cakes", "recipes": [recipe_data(lemon_cake)]},
+    ],
+}
+
+json_text = json.dumps(book, indent=2)
+print(json_text[:220])
+```
+
+Write both files next to each other and compile. This time the template
+is a real file, so `typst.compile()` takes its path as a plain string:
+
+```python
+from pathlib import Path
+
+Path("cookbook.typ").write_text(cookbook_typ)
+Path("book.json").write_text(json_text)
+
+import typst
+
+pdf_bytes = typst.compile("cookbook.typ")
+print(f"{len(pdf_bytes):,} bytes of PDF")
+```
+
+Four pages come out: cover, contents, then one page per recipe. The
+compiled cookbook from this exact source is committed next to this
+guide: [sample-cookbook.pdf](../assets/sample-cookbook.pdf).
+
+<iframe src="../assets/sample-cookbook.pdf" width="100%" height="480" title="Sample cookbook PDF"></iframe>
+
+Scaling composes with this route unchanged: run `caesar_salad * 60`
+before serializing and the Salads section carries the banquet
+quantities, while the Cakes section stays at its own yield. One data
+file, per-recipe scaling preserved exactly.
+
 ## Where the boundary sits
 
 | Wright does | Your application does |
@@ -122,9 +292,10 @@ imperial-first cards, convert ingredients with
 | Component structure for cards | File writes, font loading, PDF compilation |
 | Pure string output, zero I/O | Whatever your print pipeline needs |
 
-The same pattern scales up: a cookbook is the same render function per
-recipe, concatenated into one Typst document with a table of contents,
-then compiled once. The card above is the unit that composes.
+The two routes above share one boundary: wright computes and scales,
+your code renders and assembles. The card route is the unit that
+composes; the cookbook route shows it composing into a cover, a table
+of contents, and one page per recipe.
 
 ## FAQ
 
@@ -146,7 +317,9 @@ a rendering stack.
 
 ### Can this scale to a whole cookbook?
 
-Yes. A cookbook is the same card render function applied per recipe,
-concatenated into one Typst document with a table of contents, then
-compiled once. Wright supplies the exact scaled quantities per serving
-count; the document assembly stays in your code.
+Yes. The [template + injected data](#from-card-to-cookbook-a-typst-template-with-injected-data)
+section above does it end to end: serialize the recipes to JSON, compile
+a layout-only Typst template that reads the JSON, and get a cover, a
+table of contents, and one page per recipe in a single PDF. Scaling
+composes before serialization, so one section can hold banquet
+quantities while another stays at native yield.
