@@ -70,6 +70,7 @@ plugins:
           - guides/core/allergens-nutrition.md
         Guides:
           - guides/agents.md
+          - guides/food-cost.md
           - guides/recipe-scaling.md
           - guides/bom-cost.md
           - guides/meal-prep.md
@@ -91,6 +92,7 @@ nav:
       - Allergens & Nutrition: guides/core/allergens-nutrition.md
   - Guides:
       - Agents & Automation: guides/agents.md
+      - Food Cost Calculator: guides/food-cost.md
       - Recipe Scaling: guides/recipe-scaling.md
       - BOM Cost: guides/bom-cost.md
       - Meal Prep: guides/meal-prep.md
