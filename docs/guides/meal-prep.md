@@ -313,3 +313,177 @@ Assemblies are matched by recipe name, multiple runs merge into one list, and
 the plan document (per-run table + grouped list) lands on stdout. Reach for
 `plan_week()` when you also want daily macros; reach for `plan` when the
 schedule file is the source of truth.
+## Pantry clean-out
+
+January's cheapest groceries are the ones already in your kitchen. Wright
+models what you have as a `Stock`, and every pantry question reduces to the
+same move: build the shopping list, deduct the stock, read the deficit.
+
+Say what you have (the "I have this, this, and this" list):
+
+```python
+from wright import Stock, SupplyItem
+
+pantry = Stock([
+    SupplyItem(name="Quinoa", quantity=400, unit="g"),
+    SupplyItem(name="Chickpeas", quantity=800, unit="g"),
+    SupplyItem(name="Spinach", quantity=200, unit="g"),
+    SupplyItem(name="Olive Oil", quantity=500, unit="ml"),
+    SupplyItem(name="Lemon Juice", quantity=6, unit="tbsp"),
+])
+print(pantry)
+```
+
+```
+Stock({Quinoa=400.0g, Chickpeas=800.0g, Spinach=200.0g, Olive Oil=500.0ml, Lemon Juice=6.0tbsp})
+```
+
+Two recipes you are eyeing, plus two helpers that make the questions one-liners:
+
+```python
+from datetime import date
+from wright import (
+    Recipe,
+    RecipeComponent,
+    Ingredient,
+    ProductionItem,
+    ProductionRun,
+    generate_shopping_list,
+)
+
+quinoa_bowl = Recipe(
+    name="Quinoa Bowl",
+    components=[
+        RecipeComponent(
+            name="Bowl",
+            servings=1,
+            ingredients=[
+                Ingredient(name="Quinoa", quantity=100, unit="g"),
+                Ingredient(name="Chickpeas", quantity=120, unit="g"),
+                Ingredient(name="Spinach", quantity=50, unit="g"),
+                Ingredient(name="Olive Oil", quantity=2, unit="tbsp"),
+                Ingredient(name="Lemon Juice", quantity=1, unit="tbsp"),
+            ],
+        )
+    ],
+)
+
+pizza = Recipe(
+    name="Pizza",
+    components=[
+        RecipeComponent(
+            name="Dough",
+            servings=1,
+            ingredients=[
+                Ingredient(name="Flour", quantity=300, unit="g"),
+                Ingredient(name="Olive Oil", quantity=2, unit="tbsp"),
+            ],
+        )
+    ],
+)
+
+
+def run_for(*recipes, qty=1):
+    """One cook session making these recipes."""
+    return ProductionRun(
+        date=date(2026, 1, 3),
+        production=[ProductionItem(assembly=r.name, quantity=qty) for r in recipes],
+        target_dates=[date(2026, 1, 3)],
+    )
+
+
+def deficit_of(*recipes, qty=1):
+    """Build the list, deduct the pantry, return what is still missing."""
+    shopping = generate_shopping_list(run_for(*recipes, qty=qty), recipes)
+    _, deficit = pantry.use(shopping.all_items)
+    return deficit
+```
+
+**What can I make?** Check each recipe in isolation:
+
+```python
+for recipe in (quinoa_bowl, pizza):
+    missing = deficit_of(recipe)
+    if not missing:
+        print(f"{recipe.name}: everything is in the pantry")
+    else:
+        need = ", ".join(f"{i.quantity:g} {i.unit} {i.name}" for i in missing)
+        print(f"{recipe.name}: need {need}")
+```
+
+```
+Quinoa Bowl: everything is in the pantry
+Pizza: need 300 g Flour
+```
+
+**If I make this and this, what else would I need?** One merged cook session,
+one deduction:
+
+```python
+missing = deficit_of(quinoa_bowl, pizza)
+need = ", ".join(f"{i.quantity:g} {i.unit} {i.name}" for i in missing)
+print(f"Making both, shop for: {need}")
+```
+
+```
+Making both, shop for: 300 g Flour
+```
+
+**How little can I get away with?** The deficit list is already the answer:
+exact quantities, not package sizes. Buy exactly what the recipes need and
+nothing more:
+
+```python
+names = ", ".join(i.name for i in missing)
+qty_need = ", ".join(f"{i.quantity:g} {i.unit} {i.name}" for i in missing)
+print(f"Minimal trip: {len(missing)} item ({names})")
+print(f"Buy exactly: {qty_need}")
+```
+
+```
+Minimal trip: 1 item (Flour)
+Buy exactly: 300 g Flour
+```
+
+And the same deduction loop answers **how many servings the pantry covers**
+before something runs out:
+
+```python
+for qty in range(1, 10):
+    missing = deficit_of(quinoa_bowl, qty=qty)
+    if missing:
+        need = ", ".join(f"{i.quantity:g} {i.unit} {i.name}" for i in missing)
+        print(f"Pantry covers {qty - 1} servings; serving {qty} needs {need}")
+        break
+```
+
+```
+Pantry covers 4 servings; serving 5 needs 100 g Quinoa, 50 g Spinach
+```
+
+Stock matching is by exact name (use the same normalization you use
+everywhere else, e.g. `--aliases` in the CLI). Volume units convert natively,
+so a `500 ml` bottle covers the `2 tbsp` a batch needs. When your stock is in
+grams and the recipe wants a volume, wright bridges the gap with density data
+you bring yourself. Leave the bridge out and the item quietly shows up in
+every deficit, so check the deficit list before you trust it:
+
+```python
+oil_pantry = Stock([SupplyItem(name="Olive Oil", quantity=300, unit="g")])
+density = {"liquids": {"olive oil": 0.91}}  # g per ml, your data
+
+shopping = generate_shopping_list(run_for(pizza), [pizza])
+_, plain = oil_pantry.use(shopping.all_items)
+print("without density:", [f"{i.quantity:g} {i.unit} {i.name}" for i in plain])
+
+_, bridged = oil_pantry.use(shopping.all_items, density_data=density)
+print("with density:   ", [f"{i.quantity:g} {i.unit} {i.name}" for i in bridged])
+```
+
+```
+without density: ['300 g Flour', '2 tbsp Olive Oil']
+with density:    ['300 g Flour']
+```
+
+To price the trip instead of just sizing it, pipe the deficit through
+[Food Cost Calculator](food-cost.md).
