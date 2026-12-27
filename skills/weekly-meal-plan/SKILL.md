@@ -4,7 +4,7 @@ description: Build a weekly meal plan and one consolidated shopping list from re
 license: MIT
 metadata:
   author: 3pm-baking
-  version: "0.3.0"
+  version: "0.4.1"
 ---
 
 # Weekly meal plan with a consolidated shopping list
