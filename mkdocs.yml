@@ -72,6 +72,7 @@ plugins:
           - guides/agents.md
           - guides/food-cost.md
           - guides/recipe-scaling.md
+          - guides/recipe-formats.md
           - guides/bom-cost.md
           - guides/meal-prep.md
           - guides/restaurant.md
@@ -94,6 +95,7 @@ nav:
       - Agents & Automation: guides/agents.md
       - Food Cost Calculator: guides/food-cost.md
       - Recipe Scaling: guides/recipe-scaling.md
+      - Recipe Formats: guides/recipe-formats.md
       - BOM Cost: guides/bom-cost.md
       - Meal Prep: guides/meal-prep.md
       - Food Service: guides/restaurant.md
