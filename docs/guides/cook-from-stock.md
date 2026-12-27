@@ -7,14 +7,23 @@ your recipe collection, in two phases.
 
 - **Phase 1: what can we make?** Name-level matching. A read-off
   ("eggs, lots of veggies, wraps, no yogurt or milk") has no units,
-  so matching compares *canonical names* only.
+  so matching compares *canonical names* only. This guide walks it.
 - **Phase 2: what do we still need to buy?** Quantity-level deduction
   with `Stock.use()`, which needs real quantities and compatible
-  units on both sides.
+  units on both sides. Pointed to, not repeated: the full walkthrough
+  lives in [Pantry clean-out](meal-prep.md#pantry-clean-out).
 
 Wright ships the phase-2 primitive (`Stock`, `SupplyItem`,
 `Stock.use()`). Phase 1 is a handful of lines on top of the schema.
-This guide shows both, plus the rules that bite.
+This guide walks phase 1 in full and hands off to the counted-pantry
+walkthrough where the numbers start, plus the rules that bite.
+
+Companion content: if your pantry is already counted (400 g quinoa,
+500 ml olive oil), the [Pantry clean-out](meal-prep.md#pantry-clean-out)
+section of [Meal Prep](meal-prep.md) answers the quantified questions
+with the same `Stock` primitive: what a merged cook session needs, the
+minimal buy list, and how many servings the pantry covers. This guide
+is the other half of the story: matching when all you have is words.
 
 ## The example
 
@@ -274,45 +283,23 @@ Read the bands the way you'd think at the fridge door. have-all is
 tonight. within-tolerance is "makeable with a small shop." The
 excluded band never pretends to be an option.
 
-## Phase 2: the shopping delta with `Stock.use()`
+## Phase 2: from read-off to counted pantry
 
-You picked the fried rice. The question now flips from names to
-numbers, and the built-in primitive takes over. `Stock.use()` deducts
-a needed list from what you have and returns the shortfall. It can
-only do that where quantities and compatible units exist on both
-sides, so you declare the items you actually counted:
+Once you pick tonight's recipe, the question flips from names to
+numbers: is there enough rice for 3 cups, or do you need to cook more?
+`Stock.use()` answers that, deducting a needed list from what you
+counted and returning the shortfall as exact quantities, not package
+sizes.
 
-```python
-from wright import Stock, SupplyItem
-
-picked: Recipe = next(r for r in recipes if r.name == "Veggie Fried Rice")
-
-declared = Stock([
-    SupplyItem(name="steamed rice", quantity=3, unit="cup"),
-    SupplyItem(name="egg", quantity=12, unit="each"),
-    SupplyItem(name="soy sauce", quantity=500, unit="ml"),
-    SupplyItem(name="sesame oil", quantity=30, unit="ml"),
-])
-
-needed: list[SupplyItem] = [
-    SupplyItem(name=i.name, quantity=i.quantity, unit=i.unit)
-    for i in picked.all_ingredients
-]
-_, delta = declared.use(needed)
-for d in delta:
-    print(f"buy: {d.name}, {d.quantity} {d.unit}")
-```
-
-```
-buy: vegetable oil, 2.0 tbsp
-buy: garlic, 2.0 clove
-buy: frozen peas, 1.0 cup
-buy: scallions, 2.0 each
-```
-
-Four items, not a grocery run. Rice, eggs, soy sauce, and sesame oil
-were deducted (pint converts `ml` and `tbsp` where both are volumes).
-What was never declared lands on the buy list.
+That deduction pattern (including the merged-trip version, the
+scale-up loop, and the density bridge for mass-vs-volume stock) has a
+full walkthrough in
+[Pantry clean-out](meal-prep.md#pantry-clean-out); to price the trip
+instead of just sizing it, continue to the
+[Food Cost Calculator](food-cost.md). One bridge detail matters here:
+the read-off and the counted pantry have to use the same canonical
+names, or items "vanish" from the deficit. Keep the canonicalization
+from phase 1 when you build the `Stock`.
 
 ## The rules that bite
 
@@ -323,7 +310,9 @@ kitchen. Read them before they surprise you:
    looks items up by name string. `Egg` vs `Eggs`, or stock keyed
    `"eggs"` against a recipe's `Egg`, yields a full deficit. Fix at
    the boundary: canonicalize (lowercase, singular) both sides before
-   matching, as `canonical()` does above.
+   matching, as `canonical()` does above. The CLI does the same job
+   with `--aliases`, which merges your variant-to-canonical map over
+   a built-in one; the library keeps you in charge of the boundary.
 2. **A name match is not enough; units must be compatible.** Stock of
    garlic in `head` against a recipe needing `clove` reports garlic
    as missing, because `head` and `clove` don't convert. Same for
@@ -349,9 +338,11 @@ library knowledge. If your matcher needs synonym-aware or
 case-insensitive quantity matching, that is a pluggable-matcher
 extension (see [API](../api.md)); the built-in behavior stays exact.
 
-For deducting from a known pantry *before* planning a week of meals,
-see [Planning & Shopping Lists](core/planning.md) and
-[Meal Prep](meal-prep.md). The `product_ref` composition shown above
-has a deeper dive, including recursive costing and batch-yield
-accounting, in [Food Service](restaurant.md) under "Sub-Recipes: The
-Restaurant Superpower."
+When you have counted your pantry and want the full quantified
+treatment (merged trips, minimal buy list, servings covered, pricing),
+continue with
+[Pantry clean-out](meal-prep.md#pantry-clean-out) and the
+[Food Cost Calculator](food-cost.md). The `product_ref` composition
+shown above has its own deeper dive, including recursive costing and
+batch-yield accounting, in [Food Service](restaurant.md) under
+"Sub-Recipes: The Restaurant Superpower."
