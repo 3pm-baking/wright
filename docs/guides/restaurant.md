@@ -124,10 +124,10 @@ risotto = Recipe(
                 Ingredient(name="Arborio Rice", quantity=80, unit="g"),
                 Ingredient(
                     name="Chicken Stock",
-                    quantity=200,
-                    unit="ml",
+                    quantity=208,
+                    unit="g",
                     product_ref="Chicken Stock",
-                ),  # recurses into stock cost
+                ),  # recurses into stock cost; 200 ml is about 208 g
                 Ingredient(name="Wild Mushrooms", quantity=60, unit="g"),
                 Ingredient(name="Parmesan", quantity=15, unit="g"),
             ],
@@ -139,9 +139,39 @@ risotto = Recipe(
 )
 
 # When you cost the risotto, it automatically costs the stock proportionally
+# Sub-recipe refs are gram-denominated (200 ml of stock is about 208 g),
+# so the ratio math needs no density data.
+stock_purchases = [
+    Purchase(name="Chicken Bones", quantity=2000, unit="g", price=Decimal("3.00")),
+    Purchase(name="Onion", quantity=1000, unit="g", price=Decimal("0.79")),
+    Purchase(name="Carrot", quantity=1000, unit="g", price=Decimal("0.99")),
+    Purchase(name="Celery", quantity=500, unit="g", price=Decimal("1.99")),
+    Purchase(name="Arborio Rice", quantity=1000, unit="g", price=Decimal("4.00")),
+    Purchase(name="Wild Mushrooms", quantity=500, unit="g", price=Decimal("9.00")),
+    Purchase(name="Parmesan", quantity=500, unit="g", price=Decimal("11.00")),
+]
+supplier_prices = supplier_prices + stock_purchases
+
+stock_cost = calculate_recipe_cost(chicken_stock, supplier_prices)
+print(
+    f"Chicken Stock batch: ${stock_cost.total_cost_range.midpoint:.2f} (1500 g yield)"
+)
+
 recipe_index = {"Chicken Stock": chicken_stock}
 cost = calculate_recipe_cost(risotto, supplier_prices, recipe_index=recipe_index)
-# Chicken Stock contribution: 200ml × (stock_cost / 1500g yield)
+print(f"Risotto plate cost: ${cost.total_cost_range.midpoint:.2f}")
+stock_line = next(
+    i for i in cost.ingredient_costs if i.ingredient.name == "Chicken Stock"
+)
+print(f"Stock contribution: ${stock_line.price_range.min_price:.2f}")
+print(f"Source: {stock_line.sources[0]}")
+```
+
+```
+Chicken Stock batch: $4.03 (1500 g yield)
+Risotto plate cost: $2.29
+Stock contribution: $0.56
+Source: Chicken Stock (sub-recipe, 208.0g)
 ```
 
 No duplication. Change the stock recipe (or its ingredient prices) and every
@@ -154,17 +184,56 @@ Run a menu-wide analysis to identify your biggest cost drivers:
 ```python
 from wright import analyze_menu, ProductionItem
 
+# The full menu: the salmon from the Quick Start, the risotto, and a Caesar
+caesar_salad = Recipe(
+    name="Caesar Salad",
+    components=[
+        RecipeComponent(
+            name="Salad",
+            ingredients=[
+                Ingredient(name="Romaine", quantity=100, unit="g"),
+                Ingredient(name="Caesar Dressing", quantity=2, unit="tbsp"),
+                Ingredient(name="Parmesan", quantity=10, unit="g"),
+                Ingredient(name="Croutons", quantity=20, unit="g"),
+            ],
+        )
+    ],
+    servings=1,
+)
+
+all_recipes = {
+    "Pan-Seared Salmon": dish,
+    "Wild Mushroom Risotto": risotto,
+    "Caesar Salad": caesar_salad,
+    "Chicken Stock": chicken_stock,  # the risotto recurses into it
+}
+
 menu = [
     ProductionItem(assembly="Pan-Seared Salmon", quantity=1),
     ProductionItem(assembly="Wild Mushroom Risotto", quantity=1),
     ProductionItem(assembly="Caesar Salad", quantity=1),
 ]
 
-analysis = analyze_menu(menu, all_recipes, supplier_prices)
+menu_purchases = [
+    Purchase(name="Romaine", quantity=1000, unit="g", price=Decimal("2.20")),
+    Purchase(name="Caesar Dressing", quantity=128, unit="floz", price=Decimal("12.50")),
+    Purchase(name="Croutons", quantity=500, unit="g", price=Decimal("3.50")),
+]
+purchases = supplier_prices + menu_purchases
 
-print(f"Total ingredient cost: ${analysis.total_cost}")
-for item in analysis.top_drivers:
-    print(f"  {item.name}: ${item.total_cost} ({analysis.cost_share(item):.0%})")
+analysis = analyze_menu(menu, all_recipes, purchases)
+
+print(f"Total ingredient cost: ${analysis.total_cost:.2f}")
+for item in analysis.top_drivers[:4]:
+    print(f"  {item.name}: ${item.total_cost:.2f} ({analysis.cost_share(item):.0%})")
+```
+
+```
+Total ingredient cost: $11.59
+  Atlantic Salmon Fillet: $5.61 (48%)
+  Baby Spinach: $2.39 (21%)
+  Wild Mushrooms: $1.08 (9%)
+  Parmesan: $0.55 (5%)
 ```
 
 This tells you where to negotiate with suppliers, substitute ingredients, or
@@ -213,6 +282,20 @@ Recipes use grams and milliliters. Supplier catalogs use pounds and gallons.
 density_data = {"liquids": {"Olive Oil": 0.91}}  # 0.91 g/ml
 cost = calculate_recipe_cost(dish, supplier_prices, density_data=density_data)
 ```
+
+Density data is bring-your-own by design: `wright` ships no ingredient
+database, so nothing blocks you from costing a dish on day one. The
+trade-off is accuracy you control. Conversions that bridge volume and
+weight (tbsp of dressing to grams purchased, cups of honey to the jug)
+need a density for that product. Without one, wright does not guess:
+those lines come back unpriced or unmatched, so check the output for
+missing costs rather than trusting a total that skipped them. Supply
+densities for what you actually buy (density in g/ml under `"liquids"`,
+or direct weights like `"cinnamon": {"tsp": 2.6}` under
+`"volume_weights"`). Volume-to-volume conversions (quart to floz, liter
+to gallon) need no density data at all. When a supplier sells a liquid
+by weight but your kitchen recipe uses volume measures, add that
+product's density, or price the purchase in a volume unit instead.
 
 ## Allergen Detection for Menus
 
@@ -330,25 +413,6 @@ for item in shopping.all_items:
     print(f"  [{station}] {item.name}")
 ```
 
-# For volume-to-weight (olive oil), provide density data:
-density_data = {"liquids": {"Olive Oil": 0.91}}  # 0.91 g/ml
-cost = calculate_recipe_cost(dish, supplier_prices, density_data=density_data)
-```
-
-Density data is bring-your-own by design: `wright` ships no ingredient
-database, so nothing blocks you from costing a dish on day one. The
-trade-off is accuracy you control. Conversions that bridge volume and
-weight (tbsp of dressing to grams purchased, cups of honey to the jug)
-need a density for that product. Without one, wright does not guess:
-those lines come back unpriced or unmatched, so check the output for
-missing costs rather than trusting a total that skipped them. Supply
-densities for what you actually buy (density in g/ml under `"liquids"`,
-or direct weights like `"cinnamon": {"tsp": 2.6}` under
-`"volume_weights"`). Volume-to-volume conversions (quart to floz, liter
-to gallon) need no density data at all. When a supplier sells a liquid
-by weight but your kitchen recipe uses volume measures, add that
-product's density, or price the purchase in a volume unit instead.
-
 ## Set Menus and Banquet Events
 
 A banquet order is a structure: 60 guests, every guest gets every
@@ -454,12 +518,14 @@ print(f"Per guest:        ${analysis.total_cost / 60:.2f}")
 plate = analysis.total_cost / 60
 print(f"Set menu price at 70% margin: ${margin_price(plate, Decimal('0.70')):.2f}")
 print()
-for mc in sorted(
-    analysis.items, key=lambda m: m.total_cost or Decimal(0), reverse=True
-)[:5]:
+top5 = sorted(analysis.items, key=lambda m: m.total_cost or Decimal(0), reverse=True)[
+    :5
+]
+unit_w = max(len(mc.item.unit) for mc in top5)
+for mc in top5:
     print(
         f"  {mc.item.name:16s} {mc.item.quantity:>9.1f} "
-        f"{mc.item.unit:<5s} ${mc.total_cost:.2f}"
+        f"{mc.item.unit:<{unit_w}s} ${mc.total_cost:.2f}"
     )
 ```
 
@@ -468,11 +534,11 @@ Event food cost: $450.69
 Per guest:        $7.51
 Set menu price at 70% margin: $25.04
 
-  Salmon Fillet      10200.0 g     $224.40
+  Salmon Fillet      10200.0 g      $224.40
   Olive Oil              2.0 gallon $69.76
-  Asparagus           9000.0 g     $53.10
-  Parmesan            1200.0 g     $26.40
-  Croutons            2400.0 g     $16.80
+  Asparagus           9000.0 g      $53.10
+  Parmesan            1200.0 g      $26.40
+  Croutons            2400.0 g      $16.80
 ```
 
 The itemization is the prep order too: 10.2 kg of salmon, 9 kg of
