@@ -263,11 +263,11 @@ Week total: $18.67
   Olive Oil                    6 tbsp  $0.80 (4%)
   Chickpeas                  360 g     $0.76 (4%)
   Almond Milk               12.2 floz  $0.62 (3%)
-  Chia Seeds                  3 tbsp   $0.60 (3%)
+  Chia Seeds                   3 tbsp  $0.60 (3%)
   Rolled Oats                150 g     $0.52 (3%)
-  Lemon Juice                 3 tbsp   $0.46 (2%)
-  Garlic                      3 clove  $0.32 (2%)
-  Salt                       1.5 tsp    $0.01 (0%)
+  Lemon Juice                  3 tbsp  $0.46 (2%)
+  Garlic                       3 clove $0.32 (2%)
+  Salt                       1.5 tsp   $0.01 (0%)
 ```
 
 `generate_shopping_list` aggregates across every recipe first (600 g of
