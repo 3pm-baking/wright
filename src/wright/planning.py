@@ -7,6 +7,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date as DateType
 from decimal import Decimal
+from typing import cast
 
 from pydantic import BaseModel, Field
 
@@ -54,7 +55,9 @@ def _ensure_mapping(
     already-built ``{name: assembly}`` mapping, passed through as-is.
     """
     if isinstance(assemblies, Mapping):
-        return assemblies
+        # isinstance can't narrow the union to Mapping[str, Assembly]
+        # because Mapping is also Iterable — the runtime check is sound.
+        return cast("Mapping[str, Assembly]", assemblies)
     return {a.name: a for a in assemblies}
 
 
