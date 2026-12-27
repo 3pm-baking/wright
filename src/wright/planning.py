@@ -46,9 +46,15 @@ from wright.units import (
 
 
 def _ensure_mapping(
-    assemblies: Iterable[Assembly],
+    assemblies: Iterable[Assembly] | Mapping[str, Assembly],
 ) -> Mapping[str, Assembly]:
-    """Build a ``{name: assembly}`` map keyed by ``.name``."""
+    """Build a ``{name: assembly}`` map keyed by ``.name``.
+
+    Accepts an iterable of assemblies (keyed by ``.name``) or an
+    already-built ``{name: assembly}`` mapping, passed through as-is.
+    """
+    if isinstance(assemblies, Mapping):
+        return assemblies
     return {a.name: a for a in assemblies}
 
 
@@ -132,7 +138,7 @@ class ShoppingList(BaseModel):
 
 def estimate_total_items(
     session: ProductionRun,
-    assemblies: Iterable[Assembly],
+    assemblies: Iterable[Assembly] | Mapping[str, Assembly],
 ) -> int:
     """Estimate the total number of items a production run will produce.
 
@@ -141,7 +147,8 @@ def estimate_total_items(
 
     Args:
         session: The production run.
-        assemblies: Assemblies keyed by ``.name`` (list, tuple, etc.).
+        assemblies: Assemblies keyed by ``.name`` (list, tuple, or a
+            ``{name: assembly}`` mapping).
 
     Returns:
         Estimated total item count (rounded to nearest integer).
@@ -266,7 +273,7 @@ def _default_merge_numeric(
 
 def generate_shopping_list(
     session: ProductionRun,
-    assemblies: Iterable[Assembly],
+    assemblies: Iterable[Assembly] | Mapping[str, Assembly],
     *,
     volume_normalizer: Callable[..., tuple[float, str]] | None = None,
     display_normalizer: Callable[..., tuple[float, str]] | None = None,
@@ -285,9 +292,9 @@ def generate_shopping_list(
 
     Args:
         session: The production run to generate a list for.
-        assemblies: Assemblies referenced by production items (list or
-            tuple). Must contain every assembly referenced by the
-            session's production items.
+        assemblies: Assemblies referenced by production items (list,
+            tuple, or a ``{name: assembly}`` mapping). Must contain every
+            assembly referenced by the session's production items.
         volume_normalizer: Optional function
             ``(quantity, unit, *, name="") -> (quantity, unit)``
             called on each material to normalize units for accumulation.
@@ -965,7 +972,7 @@ class MenuAnalysis:
 
 def analyze_menu(
     production: list[ProductionItem],
-    assemblies: Iterable[Assembly],
+    assemblies: Iterable[Assembly] | Mapping[str, Assembly],
     purchases: Iterable[PurchasedItem],
     *,
     density_data: ConversionData | None = None,
@@ -981,7 +988,8 @@ def analyze_menu(
 
     Args:
         production: List of ``ProductionItem`` (assembly name + quantity).
-        assemblies: Assemblies keyed by ``.name`` (list, tuple, etc.).
+        assemblies: Assemblies keyed by ``.name`` (list, tuple, or a
+            ``{name: assembly}`` mapping).
         purchases: Available purchase price data.
         density_data: Optional density data for unit conversion.
         matcher: Optional custom matching function.  Defaults to

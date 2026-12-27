@@ -215,6 +215,35 @@ class TestGenerateShoppingList:
         honey = next(i for i in items if i.name == "Honey")
         assert honey.quantity > 0
 
+    def test_accepts_name_keyed_dict(self, sample_session, sample_recipes):
+        """A ``{name: assembly}`` mapping works like an iterable list.
+
+        https://github.com/3pm-baking/wright/issues — iterating a dict
+        yields its keys, so passing a dict used to die with a cryptic
+        ``AttributeError: 'str' object has no attribute 'name'``.
+        """
+        by_name = {r.name: r for r in sample_recipes}
+        result = generate_shopping_list(sample_session, by_name)
+        expected = generate_shopping_list(sample_session, sample_recipes)
+        assert [i.name for i in result.all_items] == [
+            i.name for i in expected.all_items
+        ]
+        assert result.production_summary == expected.production_summary
+
+    def test_analyze_menu_accepts_name_keyed_dict(self, sample_session, sample_recipes):
+        by_name = {r.name: r for r in sample_recipes}
+        from_list = analyze_menu(
+            sample_session.production,
+            sample_recipes,
+            [Purchase(name="Honey", quantity=500, unit="g", price=Decimal("6.49"))],
+        )
+        from_dict = analyze_menu(
+            sample_session.production,
+            by_name,
+            [Purchase(name="Honey", quantity=500, unit="g", price=Decimal("6.49"))],
+        )
+        assert from_list.total_cost == from_dict.total_cost
+
     def test_production_summary(self, sample_session, sample_recipes):
         result = generate_shopping_list(sample_session, sample_recipes)
         assert len(result.production_summary) == 2
