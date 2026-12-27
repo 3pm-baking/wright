@@ -696,10 +696,16 @@ kitchen.
 
 ## Where to Go From Here
 
-- Build a prep list generator on top of `generate_shopping_list`
-- Feed `Stock.use()` from your walk-in inventory database
-- Use `analyze_menu` to track food cost % week over week
-- Wire `calculate_recipe_cost` into your menu engineering spreadsheet
+- Build a prep list generator on top of `generate_shopping_list`:
+  the [production planning guide](core/planning.md) covers the full
+  pipeline from `ProductionRun` to consolidated list
+- Feed `Stock.use()` from your walk-in inventory database: the same
+  deduction pattern is shown in the [Beyond Food guide](domains.md)
+- Use `analyze_menu` to track food cost % week over week: the
+  [food cost calculator](food-cost.md) guide covers the pricing math
+- Wire `calculate_recipe_cost` into your menu engineering spreadsheet:
+  [BOM cost analysis](bom-cost.md) shows cost-driver breakdowns for
+  finding what to renegotiate
 
 `wright` handles the math.  The application — ordering, scheduling, POS,
 dashboards — is yours to build.
