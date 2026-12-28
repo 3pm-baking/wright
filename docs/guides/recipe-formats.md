@@ -133,12 +133,15 @@ function plus a walk over the sections:
 ```typ
 #let book = json("book.json")
 
+// Whole-number dumps print as floats (300.0); show cooks 300
+#let qty(q) = if q == calc.round(q) { int(q) } else { q }
+
 #let card(r) = {
   heading(level: 2, r.name)
   text(size: 9pt, fill: luma(60%))[
     Serves #r.servings
-    #if r.prep != none [ · Prep #r.prep min]
-    #if r.cook != none [ · Cook #r.cook min]
+    #if r.prep_time != none [ · Prep #r.prep_time min]
+    #if r.cook_time != none [ · Cook #r.cook_time min]
   ]
   v(.4em)
   for c in r.components {
@@ -147,7 +150,7 @@ function plus a walk over the sections:
       columns: (1fr, auto),
       stroke: none,
       inset: (y: 3pt),
-      ..c.ingredients.map(i => (i.name, [#i.quantity #i.unit])).flatten(),
+      ..c.materials.map(i => (i.name, [#qty(i.quantity) #i.unit])).flatten(),
     )
   }
   if r.instructions.len() > 0 {
@@ -167,39 +170,15 @@ function plus a walk over the sections:
 }
 ```
 
-On the Python side, serialize the recipes into the shape the template
-reads. This serializer is where model fields become template fields:
-`prep_time` becomes `prep`, and quantities are formatted with `:g` so a
-cook reads `100 g`, not `100.0 g`:
+On the Python side, there is no serializer at all. Pydantic writes the
+JSON itself: `model_dump()` turns each recipe into the structure the
+template reads, because the template reads the model's own field names
+(`prep_time`, `materials`, `quantity`). Fields the template does not
+use (`tags`, `numeric_attrs`) ride along in the file and are simply
+ignored, and the model's nulls meet the template's `!= none` guards:
 
 ```python
 import json
-
-
-def recipe_data(recipe: Recipe) -> dict:
-    """Serialize a Recipe into the shape the template reads."""
-    return {
-        "name": recipe.name,
-        "servings": recipe.servings,
-        "prep": recipe.prep_time,
-        "cook": recipe.cook_time,
-        "components": [
-            {
-                "name": c.name,
-                "ingredients": [
-                    {
-                        "name": i.name,
-                        "quantity": f"{i.quantity:g}",
-                        "unit": i.unit,
-                    }
-                    for i in c.ingredients
-                ],
-            }
-            for c in recipe.components
-        ],
-        "instructions": list(recipe.instructions),
-    }
-
 
 lemon_cake = Recipe(
     name="Lemon Cake",
@@ -227,13 +206,23 @@ book = {
     "subtitle": "Sample recipes from the wright docs",
     "footer": "Compiled from wright Recipe models",
     "sections": [
-        {"name": "Salads", "recipes": [recipe_data(caesar_salad)]},
-        {"name": "Cakes", "recipes": [recipe_data(lemon_cake)]},
+        {"name": "Salads", "recipes": [caesar_salad.model_dump(mode="json")]},
+        {"name": "Cakes", "recipes": [lemon_cake.model_dump(mode="json")]},
     ],
 }
 
 json_text = json.dumps(book, indent=2)
-print(json_text[:220])
+print([r["name"] for s in book["sections"] for r in s["recipes"]])
+```
+
+The only formatting choice is in the template: `model_dump()` emits
+whole-number quantities as floats (`300.0`), and a cook should read
+`300 g`, so the template's `qty` helper collapses whole floats to
+integers and leaves true fractions (`0.5`) exact:
+
+```typ
+// Whole-number dumps print as floats (300.0); show cooks 300
+#let qty(q) = if q == calc.round(q) { int(q) } else { q }
 ```
 
 Copy the template next to your data and compile. The template is a
@@ -261,7 +250,7 @@ guide: [sample-cookbook.pdf](../assets/sample-cookbook.pdf).
 <iframe src="../assets/sample-cookbook.pdf" width="100%" height="480" title="Sample cookbook PDF"></iframe>
 
 Scaling composes with this route unchanged: run `caesar_salad * 60`
-before serializing and the Salads section carries the banquet
+before dumping and the Salads section carries the banquet
 quantities, while the Cakes section stays at its own yield. One data
 file, per-recipe scaling preserved exactly.
 
@@ -300,8 +289,9 @@ a rendering stack.
 ### Can this scale to a whole cookbook?
 
 Yes. The [template + injected data](#from-card-to-cookbook-a-typst-template-with-injected-data)
-section above does it end to end: serialize the recipes to JSON, compile
-a layout-only Typst template that reads the JSON, and get a cover, a
-table of contents, and one page per recipe in a single PDF. Scaling
+section above does it end to end: dump the recipes with `model_dump()`
+into one JSON file, compile a layout-only Typst template that reads the
+fields it needs, and get a cover, a table of contents, and one page per
+recipe in a single PDF. Scaling
 composes before serialization, so one section can hold banquet
 quantities while another stays at native yield.
