@@ -106,7 +106,8 @@ in-browser editor, so you can paste the markup and see the PDF without
 installing anything. For taking Typst beyond one-off cards into
 real-world PDF pipelines (web servers, parametrized documents,
 automation), [Typst in Production](https://typst-in-production.com) is
-a dedicated practical guide by Joseph Barbier Darnal:
+a dedicated practical guide by
+[Joseph Barbier Darnal](https://github.com/JosephBARBIERDARNAL):
 
 ```python
 import typst
