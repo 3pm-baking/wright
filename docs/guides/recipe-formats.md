@@ -103,7 +103,10 @@ The string is portable Typst. Hand it to `typst.compile()` (the
 `typst` PyPI package) or save it and run the `typst` CLI. New to Typst?
 [typst.app](https://typst.app) hosts the official docs and a free
 in-browser editor, so you can paste the markup and see the PDF without
-installing anything:
+installing anything. For taking Typst beyond one-off cards into
+real-world PDF pipelines (web servers, parametrized documents,
+automation), [Typst in Production](https://typst-in-production.com) is
+a dedicated practical guide by Joseph Barbier Darnal:
 
 ```python
 import typst
