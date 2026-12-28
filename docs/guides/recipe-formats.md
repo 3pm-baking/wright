@@ -56,7 +56,11 @@ print(f"{romaine.name}: {romaine.quantity:g} {romaine.unit}")
 
 Scaling is exact (see [recipe scaling](recipe-scaling.md)), so 2 tbsp of
 dressing becomes 120 tbsp on the 60-cover card instead of a rounded
-approximation.
+approximation. Exact math is not always readable math, though: 120 tbsp
+is true but a cook reads 1.8 liters (or 7.5 cups) faster. When a card
+should show units a cook actually measures, convert ingredients to
+grams or scale by volume units before rendering (see
+[recipe scaling](recipe-scaling.md) for the density-driven conversion).
 
 ## Render the card as Typst source
 
@@ -96,7 +100,10 @@ print(source)
 ## Compile to PDF
 
 The string is portable Typst. Hand it to `typst.compile()` (the
-`typst` PyPI package) or save it and run the `typst` CLI:
+`typst` PyPI package) or save it and run the `typst` CLI. New to Typst?
+[typst.app](https://typst.app) hosts the official docs and a free
+in-browser editor, so you can paste the markup and see the PDF without
+installing anything:
 
 ```python
 import typst
