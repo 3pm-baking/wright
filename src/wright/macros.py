@@ -13,6 +13,7 @@ from wright.models import (
     FoodRecord,
     Ingredient,
     MacroPerServing,
+    Material,
     NutritionInfo,
     NutritionRegistry,
     Recipe,
@@ -43,7 +44,7 @@ def _ensure_nutrition_registry(
 
 
 def _ingredient_grams(
-    ingredient: Ingredient,
+    ingredient: Material,
     density_data: ConversionData | None = None,
 ) -> float:
     """Return gram quantity for an ingredient, or ``0.0`` if not determinable.
@@ -52,7 +53,7 @@ def _ingredient_grams(
     :func:`~wright.costing.convert_ingredient_to_grams`, then falls back to
     density-based volume → weight conversion.
     """
-    density_data = density_data or {}
+    density_data = density_data if density_data is not None else {}
 
     # Let costing handle packets and direct weight conversion
     grams = convert_ingredient_to_grams(ingredient, raise_on_error=False)
@@ -119,7 +120,7 @@ def calculate_recipe_macros(
     """
     reg = _ensure_nutrition_registry(nutrition_registry or {})
     recipe_index = recipe_index or {}
-    density_data = density_data or {}
+    density_data = density_data if density_data is not None else {}
 
     total_protein, total_carbs, total_fat, total_fiber, total_kcal = (
         0.0,
@@ -264,7 +265,7 @@ def attach_macros(
     fills attrs that are missing unless ``overwrite=True``.
     """
     reg = _ensure_nutrition_registry(nutrition_registry or {})
-    density_data = density_data or {}
+    density_data = density_data if density_data is not None else {}
 
     ingredients = getattr(recipe_or_ingredient, "all_ingredients", None)
     if ingredients is None:
