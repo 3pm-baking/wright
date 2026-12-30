@@ -152,6 +152,23 @@ individual ingredients.
 
 ### 5. Shopping list carry-through
 
+Shopping-list macros only appear if ingredients carry `numeric_attrs`.
+Two ways to populate them:
+
+1. Auto from a nutrition registry (per-100g values, e.g. USDA FoodData
+   Central):
+
+```python
+shopping = generate_shopping_list(
+    session, recipes,
+    nutrition_registry=registry,  # populates numeric_attrs
+)
+```
+
+2. Manual: set `numeric_attrs` on ingredients, or call
+`attach_macros(recipe, registry)` first.
+
+
 When generating a shopping list, the `merge_numeric` callback controls
 how same-name ingredients combine.  Default is **first-wins** (safe for
 shelf life).  For macronutrients, use sum:
