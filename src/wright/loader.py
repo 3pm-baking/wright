@@ -90,6 +90,7 @@ def load_base_recipe(path: Path) -> Recipe:
                             equivalent_unit=ing.get("equivalent_unit"),
                             byproduct=ing.get("byproduct", False),
                             product_ref=ing.get("product_ref"),
+                            numeric_attrs=ing.get("numeric_attrs", {}),
                         )
                         for ing in comp.get("ingredients", [])
                     ],  # ty:ignore[unknown-argument]

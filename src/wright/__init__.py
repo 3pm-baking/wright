@@ -50,7 +50,7 @@ from wright.loader import (
     load_supplies,
     load_yaml_file,
 )
-from wright.macros import calculate_recipe_macros
+from wright.macros import attach_macros, calculate_recipe_macros
 from wright.matching import (
     ItemMatcher,
     ItemPicker,
@@ -229,6 +229,7 @@ __all__ = [
     "multiplier_price",
     "per_serving_price",
     # Nutrition & Macros
+    "attach_macros",
     "calculate_recipe_macros",
     # Allergens
     "AllergenTrace",

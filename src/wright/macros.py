@@ -249,3 +249,43 @@ def _macro_contribution(
         nutrition.fiber_g * factor,
         nutrition.effective_kcal * factor,
     )
+
+
+def attach_macros(
+    recipe_or_ingredient,
+    nutrition_registry,
+    *,
+    density_data=None,
+    overwrite: bool = False,
+) -> None:
+    """Populate ``numeric_attrs`` on a recipe's ingredients from a registry.
+
+    Scales per-100g ``NutritionInfo`` to the ingredient quantity. Only
+    fills attrs that are missing unless ``overwrite=True``.
+    """
+    reg = _ensure_nutrition_registry(nutrition_registry or {})
+    density_data = density_data or {}
+
+    ingredients = getattr(recipe_or_ingredient, "all_ingredients", None)
+    if ingredients is None:
+        ingredients = [recipe_or_ingredient]
+
+    for ingredient in ingredients:
+        if ingredient.name in reg and not (ingredient.numeric_attrs and not overwrite):
+            info = reg[ingredient.name]
+            grams = _ingredient_grams(ingredient, density_data)
+            if grams <= 0:
+                continue
+            factor = grams / 100.0
+            attrs = {
+                "protein_g": round(info.protein_g * factor, 4),
+                "carbs_g": round(info.carbs_g * factor, 4),
+                "fat_g": round(info.fat_g * factor, 4),
+                "fiber_g": round(info.fiber_g * factor, 4),
+                "kcal": round((info.kcal or 0) * factor, 4),
+            }
+            if overwrite or not ingredient.numeric_attrs:
+                ingredient.numeric_attrs = attrs
+            else:
+                for k, v in attrs.items():
+                    ingredient.numeric_attrs.setdefault(k, v)

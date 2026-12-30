@@ -285,6 +285,7 @@ def generate_shopping_list(
     item_factory: Callable[[tuple, float, str, set[str]], SupplyItem] | None = None,
     merge_numeric: Callable[[dict[str, float], dict[str, float]], dict[str, float]]
     | None = None,
+    nutrition_registry=None,
     on_incompatible: str = "add",
 ) -> ShoppingList:
     """Generate a consolidated shopping list from a production run.
@@ -342,7 +343,10 @@ def generate_shopping_list(
     """
     _key = key_fn or _default_key
     _build = item_factory or _default_item_factory
-    _merge = merge_numeric or _default_merge_numeric
+    if merge_numeric is None and nutrition_registry is not None:
+        _merge = _sum_numeric
+    else:
+        _merge = merge_numeric or _default_merge_numeric
     asm_map = _ensure_mapping(assemblies)
 
     def _blank_total() -> dict:
@@ -370,6 +374,22 @@ def generate_shopping_list(
                 # accumulator's unit.
                 continue
 
+            if nutrition_registry is not None and not material.numeric_attrs:
+                from wright.macros import _ensure_nutrition_registry, _ingredient_grams
+
+                _reg = _ensure_nutrition_registry(nutrition_registry)
+                if material.name in _reg:
+                    _g = _ingredient_grams(material, None)
+                    if _g > 0:
+                        _info = _reg[material.name]
+                        _f = _g / 100.0
+                        material.numeric_attrs = {
+                            "protein_g": round(_info.protein_g * _f, 4),
+                            "carbs_g": round(_info.carbs_g * _f, 4),
+                            "fat_g": round(_info.fat_g * _f, 4),
+                            "fiber_g": round(_info.fiber_g * _f, 4),
+                            "kcal": round((_info.kcal or 0) * _f, 4),
+                        }
             key = _key(material)
 
             raw_qty, raw_unit = _apply_equivalent(material)
@@ -1049,3 +1069,10 @@ def analyze_menu(
         total_cost=total_cost,
         missing_ingredients=missing_names,
     )
+
+
+def _sum_numeric(a, b):
+    result = dict(a)
+    for k, v in (b or {}).items():
+        result[k] = result.get(k, 0.0) + v
+    return result
