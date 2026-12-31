@@ -14,6 +14,7 @@ from wright.loader import (
     load_purchases,
 )
 from wright.models import ServingRange
+from wright_recipes.extract import recipe_to_yaml
 
 
 class TestLoadRecipe:
@@ -41,6 +42,60 @@ components:
         assert isinstance(recipe.servings, ServingRange)
         assert recipe.servings.min_servings == 2
         assert len(recipe.all_ingredients) == 1
+
+    def test_ingredient_numeric_attrs_round_trip(self, tmp_path: Path):
+        path = tmp_path / "oats.yaml"
+        path.write_text("""name: Overnight Oats
+prep_time: 5
+cook_time: 0
+components:
+  - name: Base
+    ingredients:
+      - name: Oats
+        quantity: 50
+        unit: g
+        numeric_attrs: {fiber: 4.5, sodium: 0}
+      - {name: Milk, quantity: 100, unit: ml, numeric_attrs: {}}
+      - {name: Water, quantity: 50, unit: ml}
+""")
+        recipe = load_base_recipe(path)
+        assert [ing.numeric_attrs for ing in recipe.all_ingredients] == [
+            {"fiber": 4.5, "sodium": 0.0},
+            {},
+            {},
+        ]
+
+        path.write_text(recipe_to_yaml(recipe))
+        assert load_base_recipe(path).all_ingredients == recipe.all_ingredients
+
+    def test_empty_ingredients_take_precedence_over_materials(self, tmp_path: Path):
+        path = tmp_path / "empty.yaml"
+        path.write_text("""name: Empty
+prep_time: 0
+cook_time: 0
+components:
+  - name: Base
+    ingredients: []
+    materials: [{name: Oats, quantity: 50, unit: g}]
+""")
+        assert load_base_recipe(path).all_ingredients == []
+
+    @pytest.mark.parametrize("attrs", ["null", "{fiber: unknown}"])
+    def test_invalid_ingredient_numeric_attrs(self, tmp_path: Path, attrs: str):
+        path = tmp_path / "invalid.yaml"
+        path.write_text(f"""name: Oats
+prep_time: 0
+cook_time: 0
+components:
+  - name: Base
+    ingredients:
+      - name: Oats
+        quantity: 50
+        unit: g
+        numeric_attrs: {attrs}
+""")
+        with pytest.raises(RecipeLoadError, match="numeric_attrs"):
+            load_base_recipe(path)
 
     def test_load_exact_servings(self, tmp_path: Path):
         yaml_content = """name: Overnight Oats

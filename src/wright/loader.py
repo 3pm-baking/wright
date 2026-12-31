@@ -57,6 +57,8 @@ def load_base_recipe(path: Path) -> Recipe:
 
     Expects the standard recipe YAML format with ``components``,
     ``prep_time``, ``cook_time``, and optional ``servings``.
+    Components can use ``ingredients`` or the exported ``materials`` key.
+    If both are present, ``ingredients`` takes precedence.
 
     Args:
         path: Path to a recipe YAML file.
@@ -90,8 +92,9 @@ def load_base_recipe(path: Path) -> Recipe:
                             equivalent_unit=ing.get("equivalent_unit"),
                             byproduct=ing.get("byproduct", False),
                             product_ref=ing.get("product_ref"),
+                            numeric_attrs=ing.get("numeric_attrs", {}),
                         )
-                        for ing in comp.get("ingredients", [])
+                        for ing in comp.get("ingredients", comp.get("materials", []))
                     ],  # ty:ignore[unknown-argument]
                 )
                 for comp in data.get("components", [])
